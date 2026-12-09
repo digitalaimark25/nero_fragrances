@@ -1,0 +1,265 @@
+"use client";
+
+import React, { useState } from "react";
+import { Plus, Save, Tag, Trash2 } from "lucide-react";
+import { GOVERNORATES } from "@/lib/seed-data";
+import {
+  deletePromoCode,
+  updateStoreSettings,
+  upsertPromoCode,
+} from "@/lib/store-service";
+import { Governorate, PromoCode, StoreSettings } from "@/types/nero";
+
+interface SettingsTabProps {
+  settings: StoreSettings;
+  promoCodes: PromoCode[];
+}
+
+export default function SettingsTab({
+  settings,
+  promoCodes,
+}: SettingsTabProps) {
+  const [draft, setDraft] = useState<Partial<StoreSettings>>({});
+  const form: StoreSettings = {
+    ...settings,
+    ...draft,
+    shippingRates: {
+      ...settings.shippingRates,
+      ...(draft.shippingRates || {}),
+    },
+  };
+  const setForm = (next: StoreSettings) => setDraft(next);
+
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const [newCode, setNewCode] = useState("");
+  const [newType, setNewType] = useState<"percent" | "fixed">("percent");
+  const [newValue, setNewValue] = useState(10);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await updateStoreSettings(form);
+      setDraft({});
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2200);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newCode.trim().toUpperCase();
+    if (!clean) return;
+    await upsertPromoCode({
+      id: clean.toLowerCase(),
+      code: clean,
+      type: newType,
+      value: Number(newValue),
+      active: true,
+    });
+    setNewCode("");
+  };
+
+  const handleTogglePromo = async (promo: PromoCode) => {
+    await upsertPromoCode({ ...promo, active: !promo.active });
+  };
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h2 className="font-serif text-3xl text-[#1C1917]">
+          Store Settings &amp; Marketing
+        </h2>
+        <p className="text-xs text-[#5C554E] mt-0.5">
+          Control announcement marquee, governorate shipping fees, and promo
+          codes
+        </p>
+      </div>
+
+      {/* Storefront & Shipping Form */}
+      <form
+        onSubmit={handleSaveSettings}
+        className="rounded-3xl bg-[#EFEAE2] border border-[#1C1917]/10 p-5 sm:p-7 space-y-6"
+      >
+        <div>
+          <label className="block text-[11px] font-bold uppercase tracking-[0.18em] text-[#1C1917] mb-2">
+            Top Announcement Marquee Text
+          </label>
+          <input
+            type="text"
+            value={form.marqueeText}
+            onChange={(e) => setForm({ ...form, marqueeText: e.target.value })}
+            className="w-full px-4 py-3 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917]"
+          />
+        </div>
+
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#1C1917] mb-3">
+            Governorate Shipping Rates (EGP)
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {GOVERNORATES.map((gov: Governorate) => (
+              <div key={gov}>
+                <label className="block text-xs font-medium text-[#5C554E] mb-1">
+                  {gov}
+                </label>
+                <input
+                  type="number"
+                  value={form.shippingRates[gov] ?? 60}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      shippingRates: {
+                        ...form.shippingRates,
+                        [gov]: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-sm font-semibold"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+              InstaPay Handle
+            </label>
+            <input
+              type="text"
+              value={form.instapayHandle}
+              onChange={(e) =>
+                setForm({ ...form, instapayHandle: e.target.value })
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+              Vodafone Cash Number
+            </label>
+            <input
+              type="text"
+              value={form.vodafoneCashNumber}
+              onChange={(e) =>
+                setForm({ ...form, vodafoneCashNumber: e.target.value })
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-2">
+          {savedNotice ? (
+            <span className="text-xs font-semibold text-[#A6823C]">
+              Settings saved and live on storefront.
+            </span>
+          ) : (
+            <span />
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1C1917] hover:bg-[#2E2926] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
+          >
+            <Save className="w-4 h-4 text-[#C5A059]" />
+            {saving ? "Saving..." : "Save Store Settings"}
+          </button>
+        </div>
+      </form>
+
+      {/* Promo Codes Section */}
+      <div className="rounded-3xl bg-[#EFEAE2] border border-[#1C1917]/10 p-5 sm:p-7 space-y-5">
+        <div className="flex items-center gap-2">
+          <Tag className="w-4 h-4 text-[#C5A059]" />
+          <h3 className="font-serif text-2xl text-[#1C1917]">Promo Codes</h3>
+        </div>
+
+        <form
+          onSubmit={handleAddPromo}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-2.5"
+        >
+          <input
+            type="text"
+            value={newCode}
+            onChange={(e) => setNewCode(e.target.value)}
+            placeholder="Code (e.g. EID20)"
+            className="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-xs uppercase font-semibold"
+          />
+          <select
+            value={newType}
+            onChange={(e) =>
+              setNewType(e.target.value as "percent" | "fixed")
+            }
+            className="sm:col-span-3 px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+          >
+            <option value="percent">Percentage (%)</option>
+            <option value="fixed">Fixed (EGP)</option>
+          </select>
+          <input
+            type="number"
+            min={1}
+            value={newValue}
+            onChange={(e) => setNewValue(Number(e.target.value))}
+            className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-xs font-semibold"
+          />
+          <button
+            type="submit"
+            className="sm:col-span-2 inline-flex items-center justify-center gap-1 py-2.5 px-4 rounded-xl bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#C5A059]" />
+            Add
+          </button>
+        </form>
+
+        <div className="space-y-2">
+          {promoCodes.map((promo) => (
+            <div
+              key={promo.id}
+              className="flex items-center justify-between p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#1C1917]/10"
+            >
+              <div>
+                <p className="text-sm font-bold text-[#1C1917]">
+                  {promo.code}{" "}
+                  <span className="text-xs font-medium text-[#A6823C] ml-1.5">
+                    {promo.type === "percent"
+                      ? `${promo.value}% OFF`
+                      : `${promo.value} EGP OFF`}
+                  </span>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleTogglePromo(promo)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                    promo.active
+                      ? "bg-emerald-100 text-emerald-900"
+                      : "bg-stone-200 text-stone-600"
+                  }`}
+                >
+                  {promo.active ? "Active" : "Paused"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deletePromoCode(promo.id)}
+                  className="p-1.5 rounded-full hover:bg-red-50 text-red-700 cursor-pointer"
+                  aria-label={`Delete ${promo.code}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,546 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Edit3,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  deleteProduct,
+  seedSampleData,
+  uploadProductImage,
+  upsertProduct,
+} from "@/lib/store-service";
+import { Product, ScentCategory, StockStatus } from "@/types/nero";
+
+interface ProductsTabProps {
+  products: Product[];
+}
+
+const CATEGORIES: ScentCategory[] = [
+  "Warm & Spicy",
+  "Sweet Gourmand",
+  "Fresh & Tropical",
+  "Woody & Oud",
+];
+
+const STOCK_OPTIONS: StockStatus[] = ["In Stock", "Low Stock", "Sold Out"];
+
+function createBlankProduct(): Product {
+  const id = `scent-${Date.now()}`;
+  return {
+    id,
+    name: "",
+    slug: id,
+    subtitle: "",
+    concentration: "EXTRAIT DE PARFUM",
+    category: "Warm & Spicy",
+    price: 1250,
+    price100ml: 1950,
+    compareAtPrice: 1500,
+    imageUrl: "/images/cinnamon-rush.jpg",
+    notes: ["Amber", "Vanilla", "Musk"],
+    pyramid: {
+      top: ["Bergamot", "Pink Pepper"],
+      heart: ["Warm Amber", "Spiced Honey"],
+      base: ["Madagascar Vanilla", "Cedarwood"],
+    },
+    description: "",
+    longevity: "12+ Hours",
+    rating: 4.9,
+    reviewCount: 12,
+    stockStatus: "In Stock",
+    featured: false,
+    createdAt: Date.now(),
+  };
+}
+
+export default function ProductsTab({ products }: ProductsTabProps) {
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [notesInput, setNotesInput] = useState("");
+  const [topInput, setTopInput] = useState("");
+  const [heartInput, setHeartInput] = useState("");
+  const [baseInput, setBaseInput] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
+
+  const openEditor = (product: Product) => {
+    setEditing({ ...product });
+    setNotesInput(product.notes.join(", "));
+    setTopInput(product.pyramid.top.join(", "));
+    setHeartInput(product.pyramid.heart.join(", "));
+    setBaseInput(product.pyramid.base.join(", "));
+  };
+
+  const handleSeedSamples = async () => {
+    setSeeding(true);
+    try {
+      const res = await seedSampleData();
+      showToast(`Seeded ${res.seededCount} sample perfumes & store defaults.`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to seed sample products."
+      );
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editing) return;
+    setUploading(true);
+    try {
+      const url = await uploadProductImage(file);
+      setEditing({ ...editing, imageUrl: url });
+      showToast("Image uploaded to Vercel Blob.");
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Failed to upload image to Vercel Blob."
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing || !editing.name.trim()) return;
+    setSaving(true);
+    try {
+      const parseList = (raw: string) =>
+        raw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+      const slug = editing.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+
+      const finalProduct: Product = {
+        ...editing,
+        slug: slug || editing.id,
+        notes: parseList(notesInput),
+        pyramid: {
+          top: parseList(topInput),
+          heart: parseList(heartInput),
+          base: parseList(baseInput),
+        },
+      };
+
+      await upsertProduct(finalProduct);
+      setEditing(null);
+      showToast(`Saved "${finalProduct.name}".`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save fragrance."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (p: Product) => {
+    if (!window.confirm(`Delete "${p.name}" permanently?`)) return;
+    try {
+      await deleteProduct(p.id);
+      showToast(`Deleted "${p.name}".`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to delete fragrance."
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="font-serif text-3xl text-[#1C1917]">
+            Products &amp; Inventory
+          </h2>
+          <p className="text-xs text-[#5C554E] mt-0.5">
+            Direct Vercel Blob uploads (`products/`) • Instant storefront sync
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={handleSeedSamples}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#EFEAE2] hover:bg-[#E6DFD3] border border-[#1C1917]/15 text-xs font-semibold text-[#1C1917] cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
+            {seeding ? "Seeding..." : "Seed Sample Products"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openEditor(createBlankProduct())}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1C1917] hover:bg-[#2E2926] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-[#C5A059]" />
+            Add Fragrance
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF7F2] text-xs font-medium">
+          {toast}
+        </div>
+      )}
+
+      {/* Product Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {products.map((product) => (
+          <div
+            key={product.id}
+            className="rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 overflow-hidden flex flex-col justify-between"
+          >
+            <div>
+              <div className="relative aspect-[4/3] bg-[#E6DFD3]">
+                <img
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                />
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#FAF7F2]/95 text-[10px] font-bold uppercase tracking-[0.12em]">
+                  {product.stockStatus}
+                </span>
+                {product.featured && (
+                  <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#1C1917] text-[#C5A059] text-[10px] font-bold uppercase tracking-[0.12em]">
+                    Featured
+                  </span>
+                )}
+              </div>
+
+              <div className="p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A6823C]">
+                  {product.category}
+                </p>
+                <h3 className="font-serif text-2xl text-[#1C1917] mt-0.5">
+                  {product.name}
+                </h3>
+                <p className="text-xs text-[#5C554E] mt-1 line-clamp-2">
+                  {product.notes.join(" • ")}
+                </p>
+                <p className="mt-3 text-sm font-bold text-[#1C1917]">
+                  50ml: {product.price.toLocaleString()} EGP{" "}
+                  <span className="font-normal text-[#5C554E]">
+                    | 100ml: {product.price100ml.toLocaleString()} EGP
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="px-4 py-3 border-t border-[#1C1917]/10 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => openEditor(product)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-[#FAF7F2] hover:bg-white border border-[#1C1917]/15 text-xs font-semibold cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(product)}
+                className="p-2 rounded-full bg-[#FAF7F2] hover:bg-red-50 border border-[#1C1917]/15 text-red-800 cursor-pointer"
+                aria-label={`Delete ${product.name}`}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Product Add/Edit Modal */}
+      {editing && (
+        <div
+          onClick={() => setEditing(null)}
+          className="fixed inset-0 z-50 bg-[#1C1917]/55 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#FAF7F2] rounded-3xl p-6 sm:p-8 border border-[#1C1917]/12 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-[#1C1917]/10">
+              <h3 className="font-serif text-3xl text-[#1C1917]">
+                {editing.name ? `Edit ${editing.name}` : "Add New Fragrance"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="w-9 h-9 rounded-full bg-[#EFEAE2] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="mt-5 space-y-4">
+              {/* Image Upload + Live Preview */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10">
+                <img
+                  src={editing.imageUrl}
+                  alt="Preview"
+                  className="w-24 h-28 rounded-xl object-cover bg-[#E6DFD3] shrink-0"
+                />
+                <div className="flex-1 space-y-2 w-full">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+                    {uploading
+                      ? "Uploading to Storage..."
+                      : "Upload Bottle Image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={editing.imageUrl}
+                    onChange={(e) =>
+                      setEditing({ ...editing, imageUrl: e.target.value })
+                    }
+                    placeholder="Or paste image URL"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Fragrance Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editing.name}
+                    onChange={(e) =>
+                      setEditing({ ...editing, name: e.target.value })
+                    }
+                    placeholder="e.g. Cinnamon Rush"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Category / Vibe
+                  </label>
+                  <select
+                    value={editing.category}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        category: e.target.value as ScentCategory,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Price 50ml (EGP)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={editing.price}
+                    onChange={(e) =>
+                      setEditing({ ...editing, price: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Price 100ml (EGP)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={editing.price100ml}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        price100ml: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Compare-At (EGP)
+                  </label>
+                  <input
+                    type="number"
+                    value={editing.compareAtPrice || ""}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        compareAtPrice: e.target.value
+                          ? Number(e.target.value)
+                          : undefined,
+                      })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Stock Status
+                  </label>
+                  <select
+                    value={editing.stockStatus}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        stockStatus: e.target.value as StockStatus,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  >
+                    {STOCK_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#EFEAE2] border border-[#1C1917]/10 cursor-pointer self-end">
+                  <input
+                    type="checkbox"
+                    checked={editing.featured}
+                    onChange={(e) =>
+                      setEditing({ ...editing, featured: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-[#1C1917]"
+                  />
+                  <span className="text-xs font-semibold text-[#1C1917]">
+                    Featured Bestseller
+                  </span>
+                </label>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                  Card Note Pills (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={notesInput}
+                  onChange={(e) => setNotesInput(e.target.value)}
+                  placeholder="Cinnamon, Caramel, Vanilla, Amberwood"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Top Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={topInput}
+                    onChange={(e) => setTopInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Heart Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={heartInput}
+                    onChange={(e) => setHeartInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Base Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={baseInput}
+                    onChange={(e) => setBaseInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                  Editorial Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={editing.description}
+                  onChange={(e) =>
+                    setEditing({ ...editing, description: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm resize-none"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="px-5 py-2.5 rounded-full bg-[#EFEAE2] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
+                >
+                  {saving ? "Saving..." : "Save Fragrance"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

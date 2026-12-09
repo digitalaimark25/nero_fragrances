@@ -1,0 +1,100 @@
+export type ScentCategory =
+  | "Warm & Spicy"
+  | "Sweet Gourmand"
+  | "Fresh & Tropical"
+  | "Woody & Oud";
+
+export type StockStatus = "In Stock" | "Low Stock" | "Sold Out";
+
+export type Governorate =
+  | "Cairo"
+  | "Giza"
+  | "Alexandria"
+  | "Delta"
+  | "Upper Egypt";
+
+export type OrderStatus =
+  | "New"
+  | "Confirmed"
+  | "Dispatched"
+  | "Delivered"
+  | "Canceled";
+
+export type PaymentMethod = "COD" | "InstaPay" | "Vodafone Cash";
+
+export interface ScentPyramid {
+  top: string[];
+  heart: string[];
+  base: string[];
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  slug: string;
+  subtitle: string;
+  concentration: string;
+  category: ScentCategory;
+  price: number; // Default 50ml price in EGP
+  price100ml: number;
+  compareAtPrice?: number;
+  imageUrl: string;
+  notes: string[];
+  pyramid: ScentPyramid;
+  description: string;
+  longevity: string;
+  rating: number;
+  reviewCount: number;
+  stockStatus: StockStatus;
+  featured: boolean;
+  createdAt: number;
+}
+
+export interface CartItem {
+  cartItemId: string;
+  productId: string;
+  name: string;
+  size: "50ml" | "100ml" | "3×5ml Discovery Set";
+  unitPrice: number;
+  quantity: number;
+  imageUrl: string;
+  bundleSelections?: string[];
+}
+
+export interface StoreSettings {
+  marqueeText: string;
+  shippingRates: Record<Governorate, number>;
+  instapayHandle: string;
+  vodafoneCashNumber: string;
+}
+
+export interface PromoCode {
+  id: string;
+  code: string;
+  type: "percent" | "fixed";
+  value: number;
+  active: boolean;
+  description?: string;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  phone: string;
+  email: string;
+  governorate: Governorate;
+  address: string;
+  items: CartItem[];
+  subtotal: number;
+  discount: number;
+  promoCode?: string;
+  shippingFee: number;
+  total: number;
+  paymentMethod: PaymentMethod;
+  paymentReference?: string;
+  isGift: boolean;
+  giftNote?: string;
+  status: OrderStatus;
+  createdAt: number;
+}

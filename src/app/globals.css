@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root {
+  --bg-alabaster: #faf7f2;
+  --surface-travertine: #efeae2;
+  --surface-sand-deep: #e6dfd3;
+  --ink-espresso: #1c1917;
+  --ink-muted: #5c554e;
+  --accent-gold: #c5a059;
+  --accent-gold-dark: #a6823c;
+  --border-subtle: rgba(28, 25, 23, 0.1);
+}
+
+@theme inline {
+  --color-alabaster: #faf7f2;
+  --color-travertine: #efeae2;
+  --color-espresso: #1c1917;
+  --color-champagne: #c5a059;
+  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #faf7f2;
+  color: #1c1917;
+}
+
+body {
+  background-color: #faf7f2;
+  color: #1c1917;
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: rgba(197, 160, 89, 0.25);
+  color: #1c1917;
+}
+
+/* Infinite Announcement Marquee */
+@keyframes nero-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-nero-marquee {
+  display: flex;
+  width: max-content;
+  animation: nero-marquee 28s linear infinite;
+}
+
+.animate-nero-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Hide scrollbars cleanly for horizontal scent pill bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
