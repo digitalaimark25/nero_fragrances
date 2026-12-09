@@ -53,7 +53,7 @@ export default function ProductDetailModal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 bg-[#1C1917]/55 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
+        className="fixed inset-0 z-50 bg-[#1C1917]/55 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4"
         onClick={onClose}
       >
         <motion.div
@@ -65,20 +65,20 @@ export default function ProductDetailModal({
           role="dialog"
           aria-modal="true"
           aria-label={product.name}
-          className="relative w-full max-w-3xl max-h-[92vh] bg-[#FAF7F2] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-[#1C1917]/12 flex flex-col"
+          className="relative w-full md:max-w-3xl h-[100dvh] max-h-[100dvh] md:h-auto md:max-h-[90vh] bg-[#FAF7F2] rounded-none md:rounded-3xl overflow-hidden shadow-2xl border-0 md:border md:border-[#1C1917]/12 flex flex-col"
         >
-          {/* Close Button */}
+          {/* Always-Visible Floating Close Button with iOS Safe Area */}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close product details"
-            className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md border border-[#1C1917]/12 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
+            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-50 w-10 h-10 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md shadow-md border border-[#1C1917]/10 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
 
-          {/* Scrollable Content */}
-          <div className="overflow-y-auto overscroll-contain flex-1">
+          {/* Smoothly Scrollable Middle Content */}
+          <div className="flex-1 overflow-y-auto overscroll-contain">
             <div className="grid grid-cols-1 md:grid-cols-12">
               {/* Left 3D Wrap-Around Orbiting Ingredients Stage */}
               <div className="md:col-span-5">
@@ -244,8 +244,8 @@ export default function ProductDetailModal({
             </div>
           </div>
 
-          {/* Sticky Bottom Mobile Action Bar */}
-          <div className="sm:hidden shrink-0 relative z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#1C1917]/12 px-4 py-3 flex items-center justify-between gap-2.5">
+          {/* Pinned Bottom Mobile Action Bar */}
+          <div className="sm:hidden shrink-0 relative z-30 border-t border-[#1C1917]/10 bg-[#FAF7F2] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2.5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.14em] text-[#5C554E]">
                 {size} •{" "}
