@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { Check, Plus, Sparkles, X } from "lucide-react";
 import { Product } from "@/types/nero";
 
@@ -63,13 +62,7 @@ export default function DiscoverySetSection({
       id="discover-nero"
       className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16"
     >
-      <motion.div
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.05 }}
-        transition={{ duration: 0.45 }}
-        className="rounded-3xl bg-[#EFEAE2] border border-[#1C1917]/10 overflow-hidden shadow-[0_14px_40px_-24px_rgba(28,25,23,0.22)]"
-      >
+      <div className="rounded-3xl bg-[#EFEAE2] border border-[#1C1917]/10 overflow-hidden shadow-[0_14px_40px_-24px_rgba(28,25,23,0.22)]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Editorial Photo */}
           <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[340px] bg-[#E6DFD3]">
@@ -197,7 +190,7 @@ export default function DiscoverySetSection({
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }

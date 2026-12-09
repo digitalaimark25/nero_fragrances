@@ -67,7 +67,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     compareAtPrice: 1450,
     imageUrl: "/images/coconut-nero.jpg",
     notes: ["Coconut", "Pineapple", "Fresh Ginger"],
-    orbitNotes: ["vanilla", "amber", "cinnamon"],
+    orbitNotes: ["coconut", "pineapple", "ginger"],
     pyramid: {
       top: ["Fresh Ginger", "Crushed Pineapple", "Coastal Lime"],
       heart: ["Creamy Coconut", "White Tea", "Tiare Blossom"],

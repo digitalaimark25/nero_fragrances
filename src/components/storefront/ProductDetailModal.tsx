@@ -78,7 +78,7 @@ export default function ProductDetailModal({
           </button>
 
           {/* Scrollable Content */}
-          <div className="overflow-y-auto flex-1 pb-24 sm:pb-6">
+          <div className="overflow-y-auto overscroll-contain flex-1">
             <div className="grid grid-cols-1 md:grid-cols-12">
               {/* Left 3D Wrap-Around Orbiting Ingredients Stage */}
               <div className="md:col-span-5">
@@ -245,7 +245,7 @@ export default function ProductDetailModal({
           </div>
 
           {/* Sticky Bottom Mobile Action Bar */}
-          <div className="sm:hidden fixed bottom-0 inset-x-0 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#1C1917]/12 px-4 py-3 flex items-center justify-between gap-2.5">
+          <div className="sm:hidden shrink-0 relative z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#1C1917]/12 px-4 py-3 flex items-center justify-between gap-2.5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.14em] text-[#5C554E]">
                 {size} •{" "}

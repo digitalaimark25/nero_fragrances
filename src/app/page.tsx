@@ -66,6 +66,15 @@ export default function StorefrontPage() {
     }
   }, [cart]);
 
+  // Lock background page scroll while a modal or checkout drawer is open
+  useEffect(() => {
+    const anyOpen = Boolean(selectedProduct || checkoutOpen || quizOpen);
+    document.body.style.overflow = anyOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [selectedProduct, checkoutOpen, quizOpen]);
+
   // Real-time Firestore subscriptions (falls back seamlessly in demo mode)
   useEffect(() => {
     const unsubProducts = subscribeProducts((list) => setProducts(list));
@@ -270,11 +279,10 @@ export default function StorefrontPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {filteredProducts.map((product, idx) => (
+              {filteredProducts.map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
-                  index={idx}
                   onSelect={(p) => setSelectedProduct(p)}
                   onAddToCart={(p) => addProductToCart(p, "50ml", false)}
                   onBuyNow={(p) => addProductToCart(p, "50ml", true)}
@@ -320,7 +328,7 @@ export default function StorefrontPage() {
 
       {/* Subtle Added-to-Bag Feedback Pill */}
       {addedBanner && (
-        <div className="fixed top-20 right-4 z-40 px-4 py-2.5 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-medium shadow-xl border border-[#C5A059]/40 flex items-center gap-2">
+        <div className="fixed top-20 right-4 z-40 px-4 py-2.5 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-medium shadow-xl border border-[#C5A059]/40 flex items-center gap-2 pointer-events-none">
           <ShoppingBag className="w-3.5 h-3.5 text-[#C5A059]" />
           {addedBanner}
         </div>

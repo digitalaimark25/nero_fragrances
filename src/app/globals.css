@@ -24,14 +24,22 @@ html {
   scroll-behavior: smooth;
   background-color: #faf7f2;
   color: #1c1917;
+  overflow-x: clip;
 }
 
 body {
   background-color: #faf7f2;
   color: #1c1917;
   font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {

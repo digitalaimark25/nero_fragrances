@@ -1,13 +1,11 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
 import { ShoppingBag, Star, Zap } from "lucide-react";
 import { Product } from "@/types/nero";
 
 interface ProductCardProps {
   product: Product;
-  index: number;
   onSelect: (product: Product) => void;
   onAddToCart: (product: Product) => void;
   onBuyNow: (product: Product) => void;
@@ -15,7 +13,6 @@ interface ProductCardProps {
 
 export default function ProductCard({
   product,
-  index,
   onSelect,
   onAddToCart,
   onBuyNow,
@@ -23,17 +20,12 @@ export default function ProductCard({
   const isSoldOut = product.stockStatus === "Sold Out";
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 12 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.02 }}
-      transition={{ duration: 0.35, delay: Math.min(index * 0.06, 0.18) }}
-      className="group flex flex-col bg-[#EFEAE2] rounded-2xl overflow-hidden border border-[#1C1917]/8 hover:border-[#C5A059]/60 transition-all duration-300 shadow-[0_8px_28px_-16px_rgba(28,25,23,0.16)]"
-    >
+    <article className="group flex flex-col bg-[#EFEAE2] rounded-2xl overflow-hidden border border-[#1C1917]/8 hover:border-[#C5A059]/60 transition-all duration-300 shadow-[0_8px_28px_-16px_rgba(28,25,23,0.16)]">
       {/* Portrait Bottle Image */}
-      <div
+      <button
+        type="button"
         onClick={() => onSelect(product)}
-        className="relative aspect-[3/4] w-full overflow-hidden bg-[#E6DFD3] cursor-pointer"
+        className="relative aspect-[3/4] w-full overflow-hidden bg-[#E6DFD3] cursor-pointer text-left block"
       >
         <img
           src={product.imageUrl || "/images/cinnamon-rush.jpg"}
@@ -44,7 +36,7 @@ export default function ProductCard({
         {/* Stock Badge */}
         {product.stockStatus !== "In Stock" && (
           <span
-            className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-[0.14em] uppercase ${
+            className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-[0.14em] uppercase pointer-events-none ${
               isSoldOut
                 ? "bg-[#1C1917] text-[#FAF7F2]"
                 : "bg-[#FAF7F2]/95 text-[#A6823C] border border-[#C5A059]/40"
@@ -55,17 +47,17 @@ export default function ProductCard({
         )}
 
         {/* Vibe Tag */}
-        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#FAF7F2]/90 backdrop-blur-xs text-[#1C1917] text-[10px] font-medium tracking-[0.1em] uppercase">
+        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#FAF7F2]/90 backdrop-blur-xs text-[#1C1917] text-[10px] font-medium tracking-[0.1em] uppercase pointer-events-none">
           {product.category}
         </span>
 
         {/* Quick Inspect Overlay Hint */}
-        <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#1C1917]/40 via-[#1C1917]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex justify-center">
+        <div className="hidden sm:flex absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#1C1917]/40 via-[#1C1917]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 justify-center pointer-events-none">
           <span className="px-3 py-1 rounded-full bg-[#FAF7F2]/95 text-[#1C1917] text-[10px] font-semibold tracking-[0.16em] uppercase">
             View Scent Pyramid
           </span>
         </div>
-      </div>
+      </button>
 
       {/* Card Content */}
       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
@@ -147,6 +139,6 @@ export default function ProductCard({
           </button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

@@ -1,7 +1,9 @@
 export type IngredientCategory =
   | "Warm & Spicy"
   | "Sweet & Gourmand"
-  | "Woody & Resinous";
+  | "Woody & Resinous"
+  | "Fresh & Fruity"
+  | "Floral & Musk";
 
 export interface ScentNoteAsset {
   id: string;
@@ -12,7 +14,6 @@ export interface ScentNoteAsset {
   accentColor: string;
 }
 
-// All assets in SCENT_NOTES_LIBRARY are generated locally with Nano Banana (/public/notes/*.png)
 export const SCENT_NOTES_LIBRARY: ScentNoteAsset[] = [
   {
     id: "cinnamon",
@@ -54,6 +55,86 @@ export const SCENT_NOTES_LIBRARY: ScentNoteAsset[] = [
     imageUrl: "/notes/smoky-woods.png",
     accentColor: "#44403C",
   },
+  {
+    id: "coconut",
+    name: "Coconut",
+    subtitle: "Fresh cracked coconut",
+    category: "Fresh & Fruity",
+    imageUrl: "/notes/coconut.png",
+    accentColor: "#78716C",
+  },
+  {
+    id: "pineapple",
+    name: "Pineapple",
+    subtitle: "Ripe golden pineapple wedge",
+    category: "Fresh & Fruity",
+    imageUrl: "/notes/pineapple.png",
+    accentColor: "#CA8A04",
+  },
+  {
+    id: "ginger",
+    name: "Ginger",
+    subtitle: "Fresh sliced organic ginger root",
+    category: "Warm & Spicy",
+    imageUrl: "/notes/ginger.png",
+    accentColor: "#CA8A04",
+  },
+  {
+    id: "oud",
+    name: "Oud",
+    subtitle: "Dark resinous agarwood bark",
+    category: "Woody & Resinous",
+    imageUrl: "/notes/oud.png",
+    accentColor: "#57534E",
+  },
+  {
+    id: "cardamom",
+    name: "Cardamom",
+    subtitle: "Whole green cardamom pods",
+    category: "Warm & Spicy",
+    imageUrl: "/notes/cardamom.png",
+    accentColor: "#65A30D",
+  },
+  {
+    id: "honey",
+    name: "Honey",
+    subtitle: "Golden dripping honeycomb",
+    category: "Sweet & Gourmand",
+    imageUrl: "/notes/honey.png",
+    accentColor: "#EAB308",
+  },
+  {
+    id: "coffee",
+    name: "Coffee",
+    subtitle: "Dark roasted espresso beans",
+    category: "Sweet & Gourmand",
+    imageUrl: "/notes/coffee.png",
+    accentColor: "#451A03",
+  },
+  {
+    id: "bergamot",
+    name: "Bergamot",
+    subtitle: "Fresh sliced green bergamot",
+    category: "Fresh & Fruity",
+    imageUrl: "/notes/bergamot.png",
+    accentColor: "#65A30D",
+  },
+  {
+    id: "rose",
+    name: "Rose",
+    subtitle: "Deep velvet rose petals",
+    category: "Floral & Musk",
+    imageUrl: "/notes/rose.png",
+    accentColor: "#BE123C",
+  },
+  {
+    id: "musk",
+    name: "White Musk",
+    subtitle: "White crystal & cotton blossom",
+    category: "Floral & Musk",
+    imageUrl: "/notes/musk.png",
+    accentColor: "#78716C",
+  },
 ];
 
 export const SCENT_NOTES_BY_ID: Record<string, ScentNoteAsset> =
@@ -65,7 +146,10 @@ export function resolveOrbitNoteAssets(
 ): ScentNoteAsset[] {
   if (orbitNoteIds && orbitNoteIds.length > 0) {
     const mapped = orbitNoteIds
-      .map((id) => SCENT_NOTES_BY_ID[id])
+      .map((id) => {
+        if (id === "white-musk") return SCENT_NOTES_BY_ID["musk"];
+        return SCENT_NOTES_BY_ID[id];
+      })
       .filter(Boolean);
     if (mapped.length === 3) return mapped;
   }

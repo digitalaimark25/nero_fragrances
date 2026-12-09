@@ -282,7 +282,7 @@ export default function CheckoutDrawer({
           </div>
 
           {/* Drawer Body */}
-          <div className="flex-1 overflow-y-auto px-5 py-5">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
             {confirmedOrder ? (
               /* ORDER CONFIRMATION SCREEN */
               <motion.div
