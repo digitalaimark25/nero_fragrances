@@ -335,7 +335,13 @@ export default function AdminDashboardPage() {
           <OrdersTab orders={orders} onRefresh={loadAdminData} />
         )}
         {activeTab === "products" && (
-          <ProductsTab products={products} onRefresh={loadAdminData} />
+          <ProductsTab
+            products={products}
+            onRefresh={loadAdminData}
+            onProductDeleted={(productId) =>
+              setProducts((prev) => prev.filter((item) => item.id !== productId))
+            }
+          />
         )}
         {activeTab === "reports" && <ReportsTab orders={orders} />}
         {activeTab === "settings" && (

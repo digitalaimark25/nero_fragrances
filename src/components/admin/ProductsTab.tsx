@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   Edit3,
+  Loader2,
   Plus,
   Sparkles,
   Trash2,
@@ -25,6 +26,7 @@ import { Product, ScentCategory, StockStatus } from "@/types/nero";
 interface ProductsTabProps {
   products: Product[];
   onRefresh?: () => void;
+  onProductDeleted?: (productId: string) => void;
 }
 
 const CATEGORIES: ScentCategory[] = [
@@ -66,21 +68,35 @@ function createBlankProduct(): Product {
   };
 }
 
-export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
+export default function ProductsTab({
+  products,
+  onRefresh,
+  onProductDeleted,
+}: ProductsTabProps) {
   const [editing, setEditing] = useState<Product | null>(null);
   const [notesInput, setNotesInput] = useState("");
   const [topInput, setTopInput] = useState("");
   const [heartInput, setHeartInput] = useState("");
   const [baseInput, setBaseInput] = useState("");
   const [orbitError, setOrbitError] = useState<string | null>(null);
+  const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    type?: "info" | "warning" | "error";
+  } | null>(null);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+  const showToast = (
+    message: string,
+    type: "info" | "warning" | "error" = "info"
+  ) => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
   };
 
   const openEditor = (product: Product) => {
@@ -125,7 +141,8 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
       onRefresh?.();
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Failed to seed sample products."
+        err instanceof Error ? err.message : "Failed to seed sample products.",
+        "error"
       );
     } finally {
       setSeeding(false);
@@ -136,18 +153,64 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
     const file = e.target.files?.[0];
     if (!file || !editing) return;
     setUploading(true);
+    setUploadProgress(null);
+
     try {
-      const url = await uploadProductImage(file);
-      setEditing({ ...editing, imageUrl: url });
-      showToast("Image uploaded to Vercel Blob.");
+      let fileToUpload: File = file;
+      let bgFallbackWarning = false;
+
+      if (autoRemoveBg) {
+        setUploadProgress("Removing background with AI...");
+        try {
+          const { removeBackground } = await import(
+            "@imgly/background-removal"
+          );
+          const transparentBlob = await removeBackground(file, {
+            model: "medium" as unknown as "isnet_fp16",
+            output: { format: "image/png" },
+            progress: (_key: string, current: number, total: number) => {
+              if (total > 0) {
+                const pct = Math.min(100, Math.round((current / total) * 100));
+                setUploadProgress(`Removing background with AI... ${pct}%`);
+              } else {
+                setUploadProgress("Removing background with AI...");
+              }
+            },
+          });
+          fileToUpload = new File([transparentBlob], "bottle-cutout.png", {
+            type: "image/png",
+          });
+        } catch (aiErr) {
+          console.warn("AI background removal failed, uploading original:", aiErr);
+          bgFallbackWarning = true;
+        }
+      }
+
+      setUploadProgress("Uploading to Vercel Blob...");
+      const url = await uploadProductImage(fileToUpload);
+      setEditing((prev) => (prev ? { ...prev, imageUrl: url } : prev));
+
+      if (bgFallbackWarning) {
+        showToast(
+          "AI background removal failed on this device — uploaded original image.",
+          "warning"
+        );
+      } else if (autoRemoveBg) {
+        showToast("Background removed & cutout uploaded to Vercel Blob.");
+      } else {
+        showToast("Image uploaded to Vercel Blob.");
+      }
     } catch (err) {
       showToast(
         err instanceof Error
           ? err.message
-          : "Failed to upload image to Vercel Blob."
+          : "Failed to upload image to Vercel Blob.",
+        "error"
       );
     } finally {
       setUploading(false);
+      setUploadProgress(null);
+      e.target.value = "";
     }
   };
 
@@ -194,23 +257,29 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
       onRefresh?.();
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Failed to save fragrance."
+        err instanceof Error ? err.message : "Failed to save fragrance.",
+        "error"
       );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (p: Product) => {
-    if (!window.confirm(`Delete "${p.name}" permanently?`)) return;
+  const handleConfirmDelete = async (p: Product) => {
+    setDeletingId(p.id);
     try {
       await adminDeleteProduct(p.id);
-      showToast(`Deleted "${p.name}".`);
+      setConfirmDeleteId(null);
+      onProductDeleted?.(p.id);
+      showToast("Product deleted");
       onRefresh?.();
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Failed to delete fragrance."
+        err instanceof Error ? err.message : "Failed to delete fragrance.",
+        "error"
       );
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -250,74 +319,117 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
       </div>
 
       {toast && (
-        <div className="px-4 py-2.5 rounded-xl bg-[#1C1917] text-[#FAF7F2] text-xs font-medium">
-          {toast}
+        <div
+          className={`px-4 py-2.5 rounded-xl text-xs font-medium ${
+            toast.type === "error"
+              ? "bg-red-700 text-white"
+              : toast.type === "warning"
+              ? "bg-amber-900 text-[#FAF7F2]"
+              : "bg-[#1C1917] text-[#FAF7F2]"
+          }`}
+        >
+          {toast.message}
         </div>
       )}
 
       {/* Product Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {products.map((product) => (
-          <div
-            key={product.id}
-            className="rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 overflow-hidden flex flex-col justify-between"
-          >
-            <div>
-              <div className="relative aspect-[4/3] bg-[#E6DFD3]">
-                <img
-                  src={product.imageUrl}
-                  alt={product.name}
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#FAF7F2]/95 text-[10px] font-bold uppercase tracking-[0.12em]">
-                  {product.stockStatus}
-                </span>
-                {product.featured && (
-                  <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#1C1917] text-[#C5A059] text-[10px] font-bold uppercase tracking-[0.12em]">
-                    Featured
+        {products.map((product) => {
+          const isConfirming = confirmDeleteId === product.id;
+          const isDeleting = deletingId === product.id;
+          return (
+            <div
+              key={product.id}
+              className="rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                <div className="relative aspect-[4/3] bg-[#E6DFD3]">
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#FAF7F2]/95 text-[10px] font-bold uppercase tracking-[0.12em]">
+                    {product.stockStatus}
                   </span>
+                  {product.featured && (
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#1C1917] text-[#C5A059] text-[10px] font-bold uppercase tracking-[0.12em]">
+                      Featured
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A6823C]">
+                    {product.category}
+                  </p>
+                  <h3 className="font-serif text-2xl text-[#1C1917] mt-0.5">
+                    {product.name}
+                  </h3>
+                  <p className="text-xs text-[#5C554E] mt-1 line-clamp-2">
+                    {product.notes.join(" • ")}
+                  </p>
+                  <p className="mt-3 text-sm font-bold text-[#1C1917]">
+                    50ml: {product.price.toLocaleString()} EGP{" "}
+                    <span className="font-normal text-[#5C554E]">
+                      | 100ml: {product.price100ml.toLocaleString()} EGP
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="px-4 py-3 border-t border-[#1C1917]/10">
+                {isConfirming ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-red-800">
+                      Confirm Delete?
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => handleConfirmDelete(product)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        {isDeleting && (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        )}
+                        {isDeleting ? "Deleting..." : "Yes, Delete"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-3 py-1.5 rounded-full bg-[#FAF7F2] hover:bg-white border border-[#1C1917]/15 text-xs font-semibold text-[#1C1917] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditor(product)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-[#FAF7F2] hover:bg-white border border-[#1C1917]/15 text-xs font-semibold cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(product.id)}
+                      className="p-2 rounded-full bg-[#FAF7F2] hover:bg-red-50 border border-[#1C1917]/15 text-red-800 cursor-pointer"
+                      aria-label={`Delete ${product.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
-
-              <div className="p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A6823C]">
-                  {product.category}
-                </p>
-                <h3 className="font-serif text-2xl text-[#1C1917] mt-0.5">
-                  {product.name}
-                </h3>
-                <p className="text-xs text-[#5C554E] mt-1 line-clamp-2">
-                  {product.notes.join(" • ")}
-                </p>
-                <p className="mt-3 text-sm font-bold text-[#1C1917]">
-                  50ml: {product.price.toLocaleString()} EGP{" "}
-                  <span className="font-normal text-[#5C554E]">
-                    | 100ml: {product.price100ml.toLocaleString()} EGP
-                  </span>
-                </p>
-              </div>
             </div>
-
-            <div className="px-4 py-3 border-t border-[#1C1917]/10 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => openEditor(product)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-[#FAF7F2] hover:bg-white border border-[#1C1917]/15 text-xs font-semibold cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(product)}
-                className="p-2 rounded-full bg-[#FAF7F2] hover:bg-red-50 border border-[#1C1917]/15 text-red-800 cursor-pointer"
-                aria-label={`Delete ${product.name}`}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Product Add/Edit Modal */}
@@ -344,26 +456,60 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
             </div>
 
             <form onSubmit={handleSave} className="mt-5 space-y-4">
-              {/* Image Upload + Live Preview */}
+              {/* Image Upload + Transparency Checkerboard Preview */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10">
-                <img
-                  src={editing.imageUrl}
-                  alt="Preview"
-                  className="w-24 h-28 rounded-xl object-cover bg-[#E6DFD3] shrink-0"
-                />
-                <div className="flex-1 space-y-2 w-full">
-                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer">
-                    <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
-                    {uploading
-                      ? "Uploading to Storage..."
-                      : "Upload Bottle Image"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                  </label>
+                <div
+                  className="w-24 h-28 rounded-xl border border-[#1C1917]/12 overflow-hidden shrink-0 flex items-center justify-center p-1"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(45deg, #E2DDD4 25%, transparent 25%), linear-gradient(-45deg, #E2DDD4 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E2DDD4 75%), linear-gradient(-45deg, transparent 75%, #E2DDD4 75%)",
+                    backgroundSize: "14px 14px",
+                    backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
+                    backgroundColor: "#FAF7F2",
+                  }}
+                >
+                  <img
+                    src={editing.imageUrl}
+                    alt="Preview"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="flex-1 space-y-2.5 w-full">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold ${
+                        uploading
+                          ? "opacity-75 cursor-wait"
+                          : "cursor-pointer hover:bg-[#2E2926]"
+                      }`}
+                    >
+                      {uploading ? (
+                        <Loader2 className="w-3.5 h-3.5 text-[#C5A059] animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+                      )}
+                      {uploading
+                        ? uploadProgress || "Uploading to Storage..."
+                        : "Upload Bottle Image"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploading}
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/12 text-[11px] font-semibold text-[#1C1917] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={autoRemoveBg}
+                        onChange={(e) => setAutoRemoveBg(e.target.checked)}
+                        className="w-3.5 h-3.5 accent-[#1C1917] cursor-pointer"
+                      />
+                      <span>⚡ Auto-Remove Background (Free AI)</span>
+                    </label>
+                  </div>
                   <input
                     type="text"
                     value={editing.imageUrl}
