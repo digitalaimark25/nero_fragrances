@@ -47,6 +47,8 @@ export interface Product {
   price: number; // Default 50ml price in EGP
   price100ml: number;
   compareAtPrice?: number;
+  image?: string;
+  cutoutImage?: string;
   imageUrl: string;
   hasTransparentBg?: boolean;
   notes: string[];

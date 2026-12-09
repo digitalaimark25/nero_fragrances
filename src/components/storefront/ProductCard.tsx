@@ -28,7 +28,7 @@ export default function ProductCard({
         className="relative aspect-[3/4] w-full overflow-hidden bg-[#E6DFD3] cursor-pointer text-left block"
       >
         <img
-          src={product.imageUrl || "/images/cinnamon-rush.jpg"}
+          src={product.image || product.imageUrl || "/images/cinnamon-rush.jpg"}
           alt={`${product.name} — Nero Extrait de Parfum`}
           className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
         />

@@ -260,7 +260,7 @@ export default function ScentFinderModal({
 
               <div className="mt-3 p-4 rounded-2xl bg-[#EFEAE2] border border-[#C5A059]/40 flex items-center gap-4">
                 <img
-                  src={recommended.imageUrl}
+                  src={recommended.image || recommended.imageUrl}
                   alt={recommended.name}
                   className="w-24 h-32 rounded-xl object-cover shrink-0 border border-[#1C1917]/10"
                 />

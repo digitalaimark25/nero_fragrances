@@ -179,8 +179,20 @@ export function resolveOrbitNoteAssets(
 export function resolveBottleCutoutUrl(
   slug: string,
   fallbackImageUrl: string,
-  hasTransparentBg?: boolean
+  hasTransparentBg?: boolean,
+  cutoutImage?: string
 ): { cutoutUrl: string; isExactCutout: boolean } {
+  if (cutoutImage) {
+    const isLikelyTransparent =
+      Boolean(hasTransparentBg) ||
+      cutoutImage.endsWith("-cutout.png") ||
+      cutoutImage.includes("bottle-cutout");
+    return {
+      cutoutUrl: cutoutImage,
+      isExactCutout: isLikelyTransparent || cutoutImage !== fallbackImageUrl,
+    };
+  }
+
   const s = (slug || "").toLowerCase();
   const isDefaultLocal = !fallbackImageUrl || fallbackImageUrl.startsWith("/images/");
 

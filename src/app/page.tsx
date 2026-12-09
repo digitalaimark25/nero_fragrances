@@ -131,7 +131,7 @@ export default function StorefrontPage() {
           size,
           unitPrice,
           quantity: 1,
-          imageUrl: product.imageUrl,
+          imageUrl: product.image || product.imageUrl,
         },
       ];
     });

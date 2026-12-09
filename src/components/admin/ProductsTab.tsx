@@ -51,7 +51,10 @@ function createBlankProduct(): Product {
     price: 1250,
     price100ml: 1950,
     compareAtPrice: 1500,
+    image: "/images/cinnamon-rush.jpg",
+    cutoutImage: "/images/cinnamon-rush-cutout.png",
     imageUrl: "/images/cinnamon-rush.jpg",
+    hasTransparentBg: true,
     notes: ["Amber", "Vanilla", "Musk"],
     orbitNotes: ["amber", "vanilla", "cinnamon"],
     pyramid: {
@@ -81,7 +84,9 @@ export default function ProductsTab({
   const [baseInput, setBaseInput] = useState("");
   const [orbitError, setOrbitError] = useState<string | null>(null);
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
-  const [uploading, setUploading] = useState(false);
+  const [uploadingTarget, setUploadingTarget] = useState<
+    "card" | "cutout" | null
+  >(null);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -106,7 +111,14 @@ export default function ProductsTab({
       product.orbitNotes && product.orbitNotes.length > 0
         ? product.orbitNotes
         : resolveOrbitNoteAssets(undefined, product.notes).map((n) => n.id);
-    setEditing({ ...product, orbitNotes: initialOrbit });
+    const cardImage = product.image || product.imageUrl;
+    setEditing({
+      ...product,
+      image: cardImage,
+      imageUrl: cardImage,
+      cutoutImage: product.cutoutImage || "",
+      orbitNotes: initialOrbit,
+    });
     setOrbitError(null);
     setUploadError(null);
     setNotesInput(product.notes.join(", "));
@@ -152,60 +164,63 @@ export default function ProductsTab({
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const generateCutoutFile = async (file: File): Promise<File> => {
+    setUploadProgress("Removing background with AI...");
+    const { removeBackground } = await import("@imgly/background-removal");
+    const transparentBlob = await removeBackground(file, {
+      publicPath:
+        "https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/",
+      model: "isnet_fp16",
+      output: { format: "image/png" },
+      progress: (_key: string, current: number, total: number) => {
+        if (total > 0) {
+          const pct = Math.min(100, Math.round((current / total) * 100));
+          setUploadProgress(`Removing background with AI... ${pct}%`);
+        } else {
+          setUploadProgress("Removing background with AI...");
+        }
+      },
+    });
+
+    setUploadProgress("Trimming & verifying cutout...");
+    return trimTransparentPng(transparentBlob);
+  };
+
+  const handleCardImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file || !editing) return;
-    setUploading(true);
-    setUploadProgress(null);
+    setUploadingTarget("card");
+    setUploadProgress("Uploading storefront photo...");
     setUploadError(null);
 
     try {
-      let fileToUpload: File = file;
-      let isTransparentCutout = false;
-
-      if (autoRemoveBg) {
-        setUploadProgress("Removing background with AI...");
-        const { removeBackground } = await import(
-          "@imgly/background-removal"
-        );
-        const transparentBlob = await removeBackground(file, {
-          publicPath:
-            "https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/",
-          model: "isnet_fp16",
-          output: { format: "image/png" },
-          progress: (_key: string, current: number, total: number) => {
-            if (total > 0) {
-              const pct = Math.min(100, Math.round((current / total) * 100));
-              setUploadProgress(`Removing background with AI... ${pct}%`);
-            } else {
-              setUploadProgress("Removing background with AI...");
-            }
-          },
-        });
-
-        setUploadProgress("Trimming & verifying cutout...");
-        fileToUpload = await trimTransparentPng(transparentBlob);
-        isTransparentCutout = true;
-      }
-
-      setUploadProgress("Uploading to Vercel Blob...");
-      const url = await uploadProductImage(fileToUpload);
+      const cardUrl = await uploadProductImage(file);
       setEditing((prev) =>
-        prev
-          ? {
-              ...prev,
-              imageUrl: url,
-              hasTransparentBg: isTransparentCutout,
-            }
-          : prev
+        prev ? { ...prev, image: cardUrl, imageUrl: cardUrl } : prev
       );
 
-      if (isTransparentCutout) {
+      if (autoRemoveBg) {
+        const cutoutFile = await generateCutoutFile(file);
+        setUploadProgress("Uploading animation cutout...");
+        const cutoutUrl = await uploadProductImage(cutoutFile);
+        setEditing((prev) =>
+          prev
+            ? {
+                ...prev,
+                image: cardUrl,
+                imageUrl: cardUrl,
+                cutoutImage: cutoutUrl,
+                hasTransparentBg: true,
+              }
+            : prev
+        );
         showToast(
-          "Background removed, auto-trimmed & uploaded to Vercel Blob."
+          "Storefront photo & AI transparent cutout uploaded to Vercel Blob."
         );
       } else {
-        showToast("Image uploaded to Vercel Blob.");
+        showToast("Storefront card image uploaded to Vercel Blob.");
       }
     } catch (err) {
       const message =
@@ -215,7 +230,54 @@ export default function ProductsTab({
       setUploadError(message);
       showToast(message, "error");
     } finally {
-      setUploading(false);
+      setUploadingTarget(null);
+      setUploadProgress(null);
+      e.target.value = "";
+    }
+  };
+
+  const handleCutoutImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !editing) return;
+    setUploadingTarget("cutout");
+    setUploadProgress(null);
+    setUploadError(null);
+
+    try {
+      const fileToUpload = autoRemoveBg
+        ? await generateCutoutFile(file)
+        : file;
+
+      setUploadProgress("Uploading animation cutout...");
+      const cutoutUrl = await uploadProductImage(fileToUpload);
+      const isTransparent = autoRemoveBg || file.type === "image/png";
+
+      setEditing((prev) =>
+        prev
+          ? {
+              ...prev,
+              cutoutImage: cutoutUrl,
+              hasTransparentBg: isTransparent,
+            }
+          : prev
+      );
+
+      showToast(
+        autoRemoveBg
+          ? "Background removed, auto-trimmed & cutout uploaded."
+          : "Custom transparent cutout uploaded."
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to process or upload animation cutout.";
+      setUploadError(message);
+      showToast(message, "error");
+    } finally {
+      setUploadingTarget(null);
       setUploadProgress(null);
       e.target.value = "";
     }
@@ -246,8 +308,14 @@ export default function ProductsTab({
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/(^-|-$)/g, "");
 
+      const cardImage = (editing.image || editing.imageUrl || "").trim();
+      const cutoutImage = (editing.cutoutImage || "").trim() || cardImage;
+
       const finalProduct: Product = {
         ...editing,
+        image: cardImage,
+        imageUrl: cardImage,
+        cutoutImage,
         slug: slug || editing.id,
         notes: parseList(notesInput),
         orbitNotes: selectedOrbit,
@@ -352,7 +420,7 @@ export default function ProductsTab({
               <div>
                 <div className="relative aspect-[4/3] bg-[#E6DFD3]">
                   <img
-                    src={product.imageUrl}
+                    src={product.image || product.imageUrl}
                     alt={product.name}
                     className="w-full h-full object-cover"
                   />
@@ -463,80 +531,160 @@ export default function ProductsTab({
             </div>
 
             <form onSubmit={handleSave} className="mt-5 space-y-4">
-              {/* Image Upload + Transparency Checkerboard Preview */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10">
-                <div
-                  className="w-24 h-28 rounded-xl border border-[#1C1917]/12 overflow-hidden shrink-0 flex items-center justify-center p-1"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(45deg, #E2DDD4 25%, transparent 25%), linear-gradient(-45deg, #E2DDD4 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E2DDD4 75%), linear-gradient(-45deg, transparent 75%, #E2DDD4 75%)",
-                    backgroundSize: "14px 14px",
-                    backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
-                    backgroundColor: "#FAF7F2",
-                  }}
-                >
-                  <img
-                    src={editing.imageUrl}
-                    alt="Preview"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div className="flex-1 space-y-2.5 w-full">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold ${
-                        uploading
-                          ? "opacity-75 cursor-wait"
-                          : "cursor-pointer hover:bg-[#2E2926]"
-                      }`}
-                    >
-                      {uploading ? (
-                        <Loader2 className="w-3.5 h-3.5 text-[#C5A059] animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
-                      )}
-                      {uploading
-                        ? uploadProgress || "Uploading to Storage..."
-                        : "Upload Bottle Image"}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploading}
-                        onChange={handleImageUpload}
-                        className="hidden"
-                      />
-                    </label>
-
-                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/12 text-[11px] font-semibold text-[#1C1917] cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={autoRemoveBg}
-                        onChange={(e) => setAutoRemoveBg(e.target.checked)}
-                        className="w-3.5 h-3.5 accent-[#1C1917] cursor-pointer"
-                      />
-                      <span>⚡ Auto-Remove Background (Free AI)</span>
-                    </label>
+              {/* Dual Image Uploaders: Storefront Card Image + Animation Cutout */}
+              <div className="space-y-3">
+                {/* 1. Storefront Card Image (Full Photo) */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10">
+                  <div className="w-20 h-24 rounded-xl border border-[#1C1917]/12 overflow-hidden shrink-0 bg-[#E6DFD3]">
+                    <img
+                      src={editing.image || editing.imageUrl}
+                      alt="Storefront card preview"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-                  <input
-                    type="text"
-                    value={editing.imageUrl}
-                    onChange={(e) =>
-                      setEditing({ ...editing, imageUrl: e.target.value })
-                    }
-                    placeholder="Or paste image URL"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
-                  />
-                  {editing.hasTransparentBg && !uploadError && (
-                    <p className="text-[11px] font-semibold text-emerald-800">
-                      ✓ Verified transparent cutout — will stand directly on the
-                      stone pedestal.
-                    </p>
-                  )}
-                  {uploadError && (
-                    <p className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
-                      {uploadError}
-                    </p>
-                  )}
+                  <div className="flex-1 space-y-2 w-full">
+                    <div>
+                      <p className="text-xs font-bold text-[#1C1917]">
+                        1. Storefront Card Image (Full Photo)
+                      </p>
+                      <p className="text-[11px] text-[#5C554E]">
+                        Displayed on catalog cards, search, and cart.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <label
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold ${
+                          uploadingTarget !== null
+                            ? "opacity-75 cursor-wait"
+                            : "cursor-pointer hover:bg-[#2E2926]"
+                        }`}
+                      >
+                        {uploadingTarget === "card" ? (
+                          <Loader2 className="w-3.5 h-3.5 text-[#C5A059] animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+                        )}
+                        {uploadingTarget === "card"
+                          ? uploadProgress || "Uploading..."
+                          : "Upload Storefront Photo"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingTarget !== null}
+                          onChange={handleCardImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/12 text-[11px] font-semibold text-[#1C1917] cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={autoRemoveBg}
+                          onChange={(e) => setAutoRemoveBg(e.target.checked)}
+                          className="w-3.5 h-3.5 accent-[#1C1917] cursor-pointer"
+                        />
+                        <span>⚡ Auto-Remove Background (Free AI)</span>
+                      </label>
+                    </div>
+                    <input
+                      type="text"
+                      value={editing.image || editing.imageUrl}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          image: e.target.value,
+                          imageUrl: e.target.value,
+                        })
+                      }
+                      placeholder="Or paste storefront image URL"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* 2. Animation Cutout (AI Transparent PNG) */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10">
+                  <div
+                    className="w-20 h-24 rounded-xl border border-[#1C1917]/12 overflow-hidden shrink-0 flex items-center justify-center p-1"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(45deg, #E2DDD4 25%, transparent 25%), linear-gradient(-45deg, #E2DDD4 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E2DDD4 75%), linear-gradient(-45deg, transparent 75%, #E2DDD4 75%)",
+                      backgroundSize: "14px 14px",
+                      backgroundPosition: "0 0, 0 7px, 7px -7px, -7px 0px",
+                      backgroundColor: "#FAF7F2",
+                    }}
+                  >
+                    <img
+                      src={
+                        editing.cutoutImage ||
+                        editing.image ||
+                        editing.imageUrl
+                      }
+                      alt="Animation cutout preview"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="flex-1 space-y-2 w-full">
+                    <div>
+                      <p className="text-xs font-bold text-[#1C1917]">
+                        2. Animation Cutout (AI Transparent PNG)
+                      </p>
+                      <p className="text-[11px] text-[#5C554E]">
+                        Stands on the stone pedestal inside the Product Detail
+                        orbit stage.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <label
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FAF7F2] hover:bg-white border border-[#1C1917]/15 text-[#1C1917] text-xs font-semibold ${
+                          uploadingTarget !== null
+                            ? "opacity-75 cursor-wait"
+                            : "cursor-pointer"
+                        }`}
+                      >
+                        {uploadingTarget === "cutout" ? (
+                          <Loader2 className="w-3.5 h-3.5 text-[#C5A059] animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+                        )}
+                        {uploadingTarget === "cutout"
+                          ? uploadProgress || "Processing Cutout..."
+                          : "Upload Cutout PNG"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingTarget !== null}
+                          onChange={handleCutoutImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    <input
+                      type="text"
+                      value={editing.cutoutImage || ""}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          cutoutImage: e.target.value,
+                        })
+                      }
+                      placeholder="Auto-filled by AI or paste transparent PNG URL"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
+                    />
+                    {editing.hasTransparentBg &&
+                      editing.cutoutImage &&
+                      !uploadError && (
+                        <p className="text-[11px] font-semibold text-emerald-800">
+                          ✓ Verified transparent cutout — will stand directly on
+                          the stone pedestal.
+                        </p>
+                      )}
+                    {uploadError && (
+                      <p className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                        {uploadError}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
 

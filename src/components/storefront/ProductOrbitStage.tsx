@@ -25,8 +25,9 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
   const orbitNotes = resolveOrbitNoteAssets(product.orbitNotes, product.notes);
   const { cutoutUrl, isExactCutout } = resolveBottleCutoutUrl(
     product.slug || product.id,
-    product.imageUrl,
-    product.hasTransparentBg
+    product.image || product.imageUrl,
+    product.hasTransparentBg,
+    product.cutoutImage
   );
 
   // Measure stage width dynamically for proportional orbit radii
@@ -79,13 +80,13 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
       onClick={() => setPaused((p) => !p)}
       className="relative w-full h-[360px] md:h-[440px] bg-[#EFEAE2] overflow-hidden select-none cursor-pointer"
     >
-      {/* LAYER 1 (z-0): Studio Travertine Pedestal (transparent cutouts) OR Full-Bleed Photo (non-transparent) */}
+      {/* LAYER 1 (z-0): Lower-Profile Empty Travertine Pedestal OR Full-Bleed Photo */}
       {isExactCutout ? (
         <img
-          src="/images/studio-pedestal-bg.jpg"
+          src="/pedestal-backdrop.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center z-0 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover object-bottom z-0 pointer-events-none"
         />
       ) : (
         <img
@@ -154,23 +155,23 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
         );
       })}
 
-      {/* LAYER 3 (z-20): Standardized Pedestal Bottle Cutout + Contact Shadow */}
+      {/* LAYER 3 (z-20): Bottle Cutout Anchored at 18% Pedestal Surface + Contact Shadow */}
       {isExactCutout && (
         <>
           <div
             aria-hidden="true"
-            className="absolute bottom-[13%] left-1/2 -translate-x-1/2 z-[15] w-[34%] h-3 bg-[#1C1917]/25 blur-md rounded-full pointer-events-none"
+            className="absolute bottom-[17.5%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
           />
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute bottom-[14%] left-1/2 -translate-x-1/2 z-20 h-[68%] w-full flex items-end justify-center pointer-events-none"
+            className="absolute bottom-[18%] left-1/2 -translate-x-1/2 z-20 h-[72%] w-full flex items-end justify-center pointer-events-none"
           >
             <img
               src={cutoutUrl}
               alt={`${product.name} — Nero Extrait de Parfum`}
-              className="h-full w-auto max-w-[58%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
+              className="h-full w-auto max-w-[60%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
             />
           </motion.div>
         </>
