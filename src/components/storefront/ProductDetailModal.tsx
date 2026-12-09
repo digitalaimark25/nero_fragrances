@@ -3,8 +3,7 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Clock, Droplets, ShoppingBag, Star, X, Zap } from "lucide-react";
-import ScentNoteIcon from "@/components/storefront/ScentNoteIcon";
-import { resolveOrbitNotes } from "@/lib/scentNotes";
+import ProductImageContainer from "@/components/storefront/ProductImageContainer";
 import { Product } from "@/types/nero";
 
 interface ProductDetailModalProps {
@@ -14,12 +13,6 @@ interface ProductDetailModalProps {
   onBuyNow: (product: Product, size: "50ml" | "100ml") => void;
 }
 
-const ORBIT_POSITIONS = [
-  { top: "0%", left: "50%" },
-  { top: "75%", left: "93.3%" },
-  { top: "75%", left: "6.7%" },
-];
-
 export default function ProductDetailModal({
   product,
   onClose,
@@ -27,13 +20,11 @@ export default function ProductDetailModal({
   onBuyNow,
 }: ProductDetailModalProps) {
   const [size, setSize] = useState<"50ml" | "100ml">("50ml");
-  const [isOrbitPaused, setIsOrbitPaused] = useState(false);
 
   if (!product) return null;
 
   const activePrice = size === "100ml" ? product.price100ml : product.price;
   const isSoldOut = product.stockStatus === "Sold Out";
-  const orbitNotes = resolveOrbitNotes(product.orbitNotes, product.notes);
 
   const pyramidTiers = [
     {
@@ -81,7 +72,7 @@ export default function ProductDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Close product details"
-            className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md border border-[#1C1917]/12 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
+            className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md border border-[#1C1917]/12 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -89,98 +80,9 @@ export default function ProductDetailModal({
           {/* Scrollable Content */}
           <div className="overflow-y-auto flex-1 pb-24 sm:pb-6">
             <div className="grid grid-cols-1 md:grid-cols-12">
-              {/* Left Luxury Orbital Bottle Stage */}
-              <div
-                onMouseEnter={() => setIsOrbitPaused(true)}
-                onMouseLeave={() => setIsOrbitPaused(false)}
-                onClick={() => setIsOrbitPaused((p) => !p)}
-                className={`md:col-span-5 bg-[#EFEAE2] relative min-h-[340px] sm:min-h-[380px] md:min-h-[500px] flex items-center justify-center overflow-hidden px-4 py-8 select-none ${
-                  isOrbitPaused ? "nero-orbit-paused" : ""
-                }`}
-              >
-                {/* Champagne-gold ambient aura */}
-                <motion.div
-                  animate={{ opacity: [0.55, 0.85, 0.55], scale: [0.97, 1.03, 0.97] }}
-                  transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-                  className="absolute w-72 h-72 rounded-full pointer-events-none"
-                  style={{
-                    background:
-                      "radial-gradient(circle, rgba(197,160,89,0.28) 0%, rgba(197,160,89,0.08) 48%, rgba(239,234,226,0) 74%)",
-                  }}
-                />
-
-                {/* Stock Badge */}
-                <div className="absolute top-4 left-4 z-20 flex flex-wrap gap-2">
-                  <span
-                    className={`px-3 py-1 rounded-full text-[10px] font-semibold tracking-[0.14em] uppercase ${
-                      product.stockStatus === "In Stock"
-                        ? "bg-[#FAF7F2]/95 text-[#1C1917]"
-                        : product.stockStatus === "Low Stock"
-                        ? "bg-[#C5A059] text-[#1C1917]"
-                        : "bg-[#1C1917] text-[#FAF7F2]"
-                    }`}
-                  >
-                    {product.stockStatus}
-                  </span>
-                </div>
-
-                {/* Subtle Orbital Ring + 3 Counter-Rotated Medallions */}
-                <div className="relative w-[228px] h-[228px] sm:w-[258px] sm:h-[258px] flex items-center justify-center">
-                  {/* Faint Champagne Ring */}
-                  <div className="nero-orbit-ring absolute inset-0 rounded-full border border-[#C5A059]/35 shadow-[0_0_24px_rgba(197,160,89,0.16)]">
-                    {/* Subtle orbital shimmer dots */}
-                    <span className="absolute top-1/2 -left-1 w-2 h-2 -translate-y-1/2 rounded-full bg-[#C5A059]/70 blur-[0.5px]" />
-                    <span className="absolute top-1/2 -right-1 w-1.5 h-1.5 -translate-y-1/2 rounded-full bg-[#C5A059]/60" />
-
-                    {orbitNotes.map((note, idx) => {
-                      const pos = ORBIT_POSITIONS[idx % ORBIT_POSITIONS.length];
-                      return (
-                        <div
-                          key={note.id}
-                          style={{ top: pos.top, left: pos.left }}
-                          className="absolute -translate-x-1/2 -translate-y-1/2 z-20"
-                        >
-                          <div className="nero-orbit-item">
-                            <motion.div
-                              initial={{ opacity: 0, scale: 0.85 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              transition={{ duration: 0.45, delay: 0.1 + idx * 0.08 }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#FAF7F2]/92 backdrop-blur-md border border-[#C5A059]/45 shadow-[0_8px_20px_-6px_rgba(28,25,23,0.22)] whitespace-nowrap"
-                            >
-                              <ScentNoteIcon
-                                noteId={note.id}
-                                color={note.accentColor}
-                                className="w-3.5 h-3.5 shrink-0"
-                              />
-                              <span className="text-[11px] font-semibold text-[#1C1917] tracking-[0.02em]">
-                                {note.name}
-                              </span>
-                            </motion.div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Centered Perfume Bottle */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.94 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.5 }}
-                    className="relative z-10 w-36 h-48 sm:w-40 sm:h-52 rounded-2xl overflow-hidden border border-[#C5A059]/40 shadow-[0_18px_42px_-16px_rgba(28,25,23,0.35)] bg-[#FAF7F2]"
-                  >
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      className="w-full h-full object-cover object-center"
-                    />
-                  </motion.div>
-                </div>
-
-                {/* Subtle Pause Hint */}
-                <span className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] tracking-[0.16em] uppercase text-[#5C554E]/80 whitespace-nowrap">
-                  {isOrbitPaused ? "Orbit Paused • Tap to Resume" : "Hover or Tap to Pause"}
-                </span>
+              {/* Left 3D Depth-Layered Bottle & Orbiting Ingredients Stage */}
+              <div className="md:col-span-5">
+                <ProductImageContainer product={product} />
               </div>
 
               {/* Right Details & Scent Pyramid */}

@@ -9,17 +9,16 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import ScentNoteIcon from "@/components/storefront/ScentNoteIcon";
 import {
   adminDeleteProduct,
   adminSeedSamples,
   adminUpsertProduct,
 } from "@/lib/admin-api";
 import {
-  resolveOrbitNotes,
-  SCENT_NOTES,
+  resolveOrbitNoteAssets,
   SCENT_NOTES_BY_ID,
-} from "@/lib/scentNotes";
+  SCENT_NOTES_LIBRARY,
+} from "@/lib/scentNotesData";
 import { uploadProductImage } from "@/lib/store-service";
 import { Product, ScentCategory, StockStatus } from "@/types/nero";
 
@@ -51,7 +50,7 @@ function createBlankProduct(): Product {
     compareAtPrice: 1500,
     imageUrl: "/images/cinnamon-rush.jpg",
     notes: ["Amber", "Vanilla", "Musk"],
-    orbitNotes: ["amber", "vanilla", "white-musk"],
+    orbitNotes: ["amber", "vanilla", "musk"],
     pyramid: {
       top: ["Bergamot", "Pink Pepper"],
       heart: ["Warm Amber", "Spiced Honey"],
@@ -88,7 +87,7 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
     const initialOrbit =
       product.orbitNotes && product.orbitNotes.length > 0
         ? product.orbitNotes
-        : resolveOrbitNotes(undefined, product.notes).map((n) => n.id);
+        : resolveOrbitNoteAssets(undefined, product.notes).map((n) => n.id);
     setEditing({ ...product, orbitNotes: initialOrbit });
     setOrbitError(null);
     setNotesInput(product.notes.join(", "));
@@ -542,10 +541,10 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
                           onClick={() => toggleOrbitNote(id)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
                         >
-                          <ScentNoteIcon
-                            noteId={note.id}
-                            color="#C5A059"
-                            className="w-3.5 h-3.5"
+                          <img
+                            src={note.imageUrl}
+                            alt={note.name}
+                            className="w-4 h-4 object-contain"
                           />
                           {note.name}
                           <X className="w-3 h-3 opacity-70" />
@@ -561,8 +560,8 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
                   </p>
                 )}
 
-                <div className="max-h-44 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 pr-1">
-                  {SCENT_NOTES.map((note) => {
+                <div className="max-h-52 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 pr-1">
+                  {SCENT_NOTES_LIBRARY.map((note) => {
                     const selected = (editing.orbitNotes || []).includes(
                       note.id
                     );
@@ -571,20 +570,29 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
                         key={note.id}
                         type="button"
                         onClick={() => toggleOrbitNote(note.id)}
-                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer ${
+                        className={`flex items-center gap-2.5 p-2 rounded-xl border text-left text-xs transition-all cursor-pointer ${
                           selected
                             ? "bg-[#1C1917] text-[#FAF7F2] border-[#1C1917]"
                             : "bg-[#FAF7F2] text-[#1C1917] border-[#1C1917]/10 hover:border-[#C5A059]"
                         }`}
                       >
-                        <ScentNoteIcon
-                          noteId={note.id}
-                          color={selected ? "#C5A059" : note.accentColor}
-                          className="w-4 h-4 shrink-0"
+                        <img
+                          src={note.imageUrl}
+                          alt={note.name}
+                          className="w-8 h-8 object-contain shrink-0 rounded-lg bg-[#EFEAE2]/60 p-0.5"
                         />
-                        <span className="truncate font-medium">
-                          {note.name}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="block truncate font-semibold">
+                            {note.name}
+                          </span>
+                          <span
+                            className={`block truncate text-[10px] ${
+                              selected ? "text-[#FAF7F2]/70" : "text-[#5C554E]"
+                            }`}
+                          >
+                            {note.category}
+                          </span>
+                        </div>
                       </button>
                     );
                   })}
