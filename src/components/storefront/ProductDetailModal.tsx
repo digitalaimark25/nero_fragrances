@@ -72,7 +72,7 @@ export default function ProductDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Close product details"
-            className="fixed md:absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-50 w-10 h-10 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md shadow-md border border-[#1C1917]/10 flex items-center justify-center text-[#1C1917] hover:bg-[#1C1917]/5 active:scale-95 transition-all cursor-pointer"
+            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-50 w-10 h-10 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md shadow-md border border-[#1C1917]/10 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
