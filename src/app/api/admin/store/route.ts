@@ -136,10 +136,13 @@ export async function POST(req: NextRequest) {
       }
 
       case "upsertProduct": {
+        const cleanProduct = Object.fromEntries(
+          Object.entries(body.product).filter(([, v]) => v !== undefined)
+        );
         await db
           .collection("products")
           .doc(body.product.id)
-          .set(body.product, { merge: true });
+          .set(cleanProduct, { merge: true });
         return NextResponse.json({ ok: true });
       }
 

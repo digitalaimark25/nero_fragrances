@@ -158,17 +158,29 @@ export default function CheckoutDrawer({
         email: email.trim(),
         governorate,
         address: address.trim(),
-        items: [...items],
+        items: items.map((item) => ({
+          cartItemId: item.cartItemId,
+          productId: item.productId,
+          name: item.name,
+          size: item.size,
+          unitPrice: item.unitPrice,
+          quantity: item.quantity,
+          imageUrl: item.imageUrl,
+          ...(item.bundleSelections?.length
+            ? { bundleSelections: item.bundleSelections }
+            : {}),
+        })),
         subtotal,
         discount,
-        promoCode: appliedPromo?.code,
+        ...(appliedPromo?.code ? { promoCode: appliedPromo.code } : {}),
         shippingFee,
         total,
         paymentMethod,
-        paymentReference:
-          paymentMethod !== "COD" ? paymentReference.trim() : undefined,
+        ...(paymentMethod !== "COD" && paymentReference.trim()
+          ? { paymentReference: paymentReference.trim() }
+          : {}),
         isGift,
-        giftNote: isGift ? giftNote.trim() : undefined,
+        ...(isGift && giftNote.trim() ? { giftNote: giftNote.trim() } : {}),
         status: "New",
         createdAt: Date.now(),
       };

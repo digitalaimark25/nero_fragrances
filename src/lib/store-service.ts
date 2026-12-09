@@ -56,6 +56,22 @@ export function getBackendMode(): "firebase" | "demo" {
   return isFirebaseConfigured() ? "firebase" : "demo";
 }
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        cleaned[k] = stripUndefined(v);
+      }
+    }
+    return cleaned as T;
+  }
+  return value;
+}
+
 // ==========================================
 // PRODUCTS
 // ==========================================
@@ -198,14 +214,15 @@ export function subscribeOrders(
 }
 
 export async function createOrderRecord(order: Order): Promise<void> {
+  const cleanOrder = stripUndefined(order);
   const db = getFirestoreDb();
   if (!db) {
     const list = readLocal<Order[]>(LOCAL_KEYS.orders, []);
-    writeLocal(LOCAL_KEYS.orders, [order, ...list]);
+    writeLocal(LOCAL_KEYS.orders, [cleanOrder, ...list]);
     return;
   }
 
-  await setDoc(doc(db, "orders", order.id), order);
+  await setDoc(doc(db, "orders", cleanOrder.id), cleanOrder);
 }
 
 export async function updateOrderStatus(
