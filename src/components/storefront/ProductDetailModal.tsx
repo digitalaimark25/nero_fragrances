@@ -245,7 +245,7 @@ export default function ProductDetailModal({
           </div>
 
           {/* Pinned Bottom Mobile Action Bar */}
-          <div className="sm:hidden shrink-0 relative z-30 border-t border-[#1C1917]/10 bg-[#FAF7F2] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2.5">
+          <div className="sm:hidden shrink-0 relative z-30 border-t border-[#1C1917]/10 bg-[#FAF7F2] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-2.5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.14em] text-[#5C554E]">
                 {size} •{" "}

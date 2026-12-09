@@ -145,7 +145,7 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
                 opacity,
                 zIndex,
               }}
-              className="absolute top-[38%] left-1/2 flex items-center justify-center pointer-events-none will-change-transform"
+              className="absolute top-[33.5%] left-1/2 flex items-center justify-center pointer-events-none will-change-transform"
             >
               <img
                 src={note.imageUrl}
@@ -160,18 +160,18 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
           );
         })}
 
-        {/* LAYER 3 (z-20): Bottle Cutout Anchored at 28% Pedestal Surface + Contact Shadow */}
+        {/* LAYER 3 (z-20): Bottle Cutout Anchored at 32.5% Pedestal Surface + Contact Shadow */}
         {isExactCutout && (
           <>
             <div
               aria-hidden="true"
-              className="absolute bottom-[27.5%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
+              className="absolute bottom-[32%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
             />
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute bottom-[28%] left-1/2 -translate-x-1/2 z-20 h-[70%] w-full flex items-end justify-center pointer-events-none"
+              className="absolute bottom-[32.5%] left-1/2 -translate-x-1/2 z-20 h-[67%] w-full flex items-end justify-center pointer-events-none"
             >
               <img
                 src={cutoutUrl}

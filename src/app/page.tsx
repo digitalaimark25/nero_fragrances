@@ -335,7 +335,7 @@ export default function StorefrontPage() {
       )}
 
       {/* Sticky Bottom Cart Bar */}
-      {cartCount > 0 && !checkoutOpen && (
+      {cartCount > 0 && !checkoutOpen && !selectedProduct && (
         <div className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:right-5 sm:bottom-5 z-40 sm:w-[390px]">
           <div className="rounded-full bg-[#1C1917] text-[#FAF7F2] pl-4 pr-2 py-2 shadow-2xl border border-[#C5A059]/35 flex items-center justify-between gap-3">
             <button
