@@ -166,11 +166,3 @@ export const CLIENT_REVIEWS = [
     verified: true,
   },
 ];
-
-export const LIVE_TOAST_EVENTS = [
-  { name: "Nour", city: "Cairo", product: "Cinnamon Rush", minutesAgo: 2 },
-  { name: "Omar", city: "Sheikh Zayed", product: "Inferno", minutesAgo: 5 },
-  { name: "Farida", city: "Alexandria", product: "Coconut Nero", minutesAgo: 8 },
-  { name: "Hana", city: "Maadi", product: "3-Scent Discovery Set", minutesAgo: 11 },
-  { name: "Youssef", city: "New Cairo", product: "Cinnamon Rush", minutesAgo: 14 },
-];

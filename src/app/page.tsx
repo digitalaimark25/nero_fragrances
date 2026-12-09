@@ -7,7 +7,6 @@ import CheckoutDrawer from "@/components/storefront/CheckoutDrawer";
 import DiscoverySetSection from "@/components/storefront/DiscoverySetSection";
 import Footer from "@/components/storefront/Footer";
 import HeroSection from "@/components/storefront/HeroSection";
-import LiveOrderToast from "@/components/storefront/LiveOrderToast";
 import Navbar from "@/components/storefront/Navbar";
 import ProductCard from "@/components/storefront/ProductCard";
 import ProductDetailModal from "@/components/storefront/ProductDetailModal";
@@ -326,9 +325,6 @@ export default function StorefrontPage() {
           {addedBanner}
         </div>
       )}
-
-      {/* Subtle Dismissible Bottom-Left Social Proof Toast */}
-      <LiveOrderToast />
 
       {/* Sticky Bottom Cart Bar */}
       {cartCount > 0 && !checkoutOpen && (
