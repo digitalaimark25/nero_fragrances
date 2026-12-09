@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   resolveBottleCutoutUrl,
@@ -17,21 +17,34 @@ const COS_TILT = Math.cos(TILT_RAD);
 const SIN_TILT = Math.sin(TILT_RAD);
 
 export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stageWidth, setStageWidth] = useState(340);
   const [paused, setPaused] = useState(false);
   const [phase, setPhase] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
 
   const orbitNotes = resolveOrbitNoteAssets(product.orbitNotes, product.notes);
   const { cutoutUrl, isExactCutout } = resolveBottleCutoutUrl(
     product.slug || product.id,
-    product.imageUrl
+    product.imageUrl,
+    product.hasTransparentBg
   );
 
+  // Measure stage width dynamically for proportional orbit radii
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 640);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
+    const el = stageRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const w = el.clientWidth;
+      if (w > 0) setStageWidth(w);
+    };
+
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(() => updateWidth());
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   // Continuous 20-second 3D diagonal elliptical orbit
@@ -55,47 +68,52 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
     return () => cancelAnimationFrame(rafId);
   }, [paused]);
 
-  const radiusX = isMobile ? 112 : 136;
-  const radiusY = isMobile ? 28 : 34;
+  const radiusX = stageWidth * 0.31;
+  const radiusY = stageWidth * 0.085;
 
   return (
     <div
+      ref={stageRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onClick={() => setPaused((p) => !p)}
-      className="relative w-full h-full min-h-[360px] sm:min-h-[420px] md:min-h-[500px] bg-[#EFEAE2] overflow-hidden flex items-center justify-center select-none cursor-pointer"
+      className="relative w-full h-[360px] md:h-[440px] bg-[#EFEAE2] overflow-hidden select-none cursor-pointer"
     >
-      {/* LAYER 1 (z-0): Warm Studio Travertine Backdrop */}
-      <img
-        src="/images/studio-pedestal-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center z-0 pointer-events-none"
-      />
+      {/* LAYER 1 (z-0): Studio Travertine Pedestal (transparent cutouts) OR Full-Bleed Photo (non-transparent) */}
+      {isExactCutout ? (
+        <img
+          src="/images/studio-pedestal-bg.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center z-0 pointer-events-none"
+        />
+      ) : (
+        <img
+          src={cutoutUrl}
+          alt={`${product.name} — Nero Extrait de Parfum`}
+          className="absolute inset-0 w-full h-full object-cover object-center z-0 pointer-events-none"
+        />
+      )}
 
-      {/* LAYER 2 (z-10) & LAYER 4 (z-30): Diagonal 3D Wrap-Around Orbiting Ingredients (Pure Cutouts, No Text Labels) */}
+      {/* LAYER 2 (z-10) & LAYER 4 (z-30): Proportional Diagonal 3D Orbiting Ingredients */}
       {orbitNotes.map((note, idx) => {
         const theta = phase + (idx * Math.PI * 2) / 3;
         const baseX = Math.cos(theta) * radiusX;
         const baseY = Math.sin(theta) * radiusY;
 
         const x = baseX * COS_TILT - baseY * SIN_TILT;
-        const rawY = baseX * SIN_TILT + baseY * COS_TILT;
+        const y = baseX * SIN_TILT + baseY * COS_TILT;
 
         const depth = Math.sin(theta); // -1 (far back) -> +1 (front)
         const isFront = !isExactCutout || depth >= 0;
-        const y = isExactCutout
-          ? rawY - 8
-          : Math.abs(Math.sin(theta)) * 26 + 38;
-
         const zIndex = isFront ? 30 : 10;
 
-        // Scale: 0.68 in back -> 1.12 in front
+        // Scale: 0.72 in back -> 1.10 in front
         const scale = isFront
-          ? 0.96 + Math.max(0, depth) * 0.16
-          : 0.68 + (depth + 1) * 0.24;
+          ? 0.96 + Math.max(0, depth) * 0.14
+          : 0.72 + (depth + 1) * 0.2;
         const opacity = isFront ? 1 : 0.74 + (depth + 1) * 0.2;
-        const blurPx = isFront ? 0 : Math.abs(depth) * 1.5;
+        const blurPx = isFront ? 0 : Math.abs(depth) * 1.4;
         const swayDeg = Math.cos(theta) * 8;
 
         const studioFilter = [
@@ -113,13 +131,15 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
           <div
             key={note.id}
             style={{
-              transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(
+              transform: `translate3d(calc(-50% + ${x.toFixed(
                 1
-              )}px, 0) scale(${scale.toFixed(3)})`,
+              )}px), calc(-50% + ${y.toFixed(1)}px), 0) scale(${scale.toFixed(
+                3
+              )})`,
               opacity,
               zIndex,
             }}
-            className="absolute flex items-center justify-center pointer-events-none will-change-transform"
+            className="absolute top-[48%] left-1/2 flex items-center justify-center pointer-events-none will-change-transform"
           >
             <img
               src={note.imageUrl}
@@ -128,45 +148,33 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
                 filter: studioFilter,
                 transform: `rotate(${swayDeg.toFixed(2)}deg)`,
               }}
-              className="w-20 h-20 sm:w-24 sm:h-24 object-contain will-change-transform"
+              className="w-14 h-14 md:w-16 md:h-16 object-contain will-change-transform"
             />
           </div>
         );
       })}
 
-      {/* LAYER 3 (z-20): Clean Transparent Bottle Cutout Resting on Pedestal */}
-      <motion.div
-        initial={{ opacity: 0, y: 12, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-20 flex flex-col items-center justify-end pointer-events-none translate-y-4 sm:translate-y-5"
-      >
-        {isExactCutout ? (
-          <>
+      {/* LAYER 3 (z-20): Standardized Pedestal Bottle Cutout + Contact Shadow */}
+      {isExactCutout && (
+        <>
+          <div
+            aria-hidden="true"
+            className="absolute bottom-[13%] left-1/2 -translate-x-1/2 z-[15] w-[34%] h-3 bg-[#1C1917]/25 blur-md rounded-full pointer-events-none"
+          />
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute bottom-[14%] left-1/2 -translate-x-1/2 z-20 h-[68%] w-full flex items-end justify-center pointer-events-none"
+          >
             <img
               src={cutoutUrl}
               alt={`${product.name} — Nero Extrait de Parfum`}
-              className="w-44 sm:w-52 md:w-56 h-auto object-contain relative z-10"
+              className="h-full w-auto max-w-[58%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
             />
-            <div
-              aria-hidden="true"
-              className="w-40 sm:w-48 h-5 -mt-2.5 rounded-full pointer-events-none"
-              style={{
-                background:
-                  "radial-gradient(ellipse at center, rgba(28,25,23,0.42) 0%, rgba(28,25,23,0.12) 55%, transparent 78%)",
-              }}
-            />
-          </>
-        ) : (
-          <div className="w-44 h-60 sm:w-48 sm:h-64 rounded-2xl overflow-hidden shadow-[0_22px_34px_-12px_rgba(28,25,23,0.4)] bg-[#FAF7F2]">
-            <img
-              src={cutoutUrl}
-              alt={`${product.name} — Nero Extrait de Parfum`}
-              className="w-full h-full object-cover object-center"
-            />
-          </div>
-        )}
-      </motion.div>
+          </motion.div>
+        </>
+      )}
     </div>
   );
 }

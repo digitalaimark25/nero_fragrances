@@ -20,6 +20,7 @@ import {
   SCENT_NOTES_BY_ID,
   SCENT_NOTES_LIBRARY,
 } from "@/lib/scentNotesData";
+import { trimTransparentPng } from "@/lib/image-trim";
 import { uploadProductImage } from "@/lib/store-service";
 import { Product, ScentCategory, StockStatus } from "@/types/nero";
 
@@ -82,6 +83,7 @@ export default function ProductsTab({
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export default function ProductsTab({
         : resolveOrbitNoteAssets(undefined, product.notes).map((n) => n.id);
     setEditing({ ...product, orbitNotes: initialOrbit });
     setOrbitError(null);
+    setUploadError(null);
     setNotesInput(product.notes.join(", "));
     setTopInput(product.pyramid.top.join(", "));
     setHeartInput(product.pyramid.heart.join(", "));
@@ -154,59 +157,63 @@ export default function ProductsTab({
     if (!file || !editing) return;
     setUploading(true);
     setUploadProgress(null);
+    setUploadError(null);
 
     try {
       let fileToUpload: File = file;
-      let bgFallbackWarning = false;
+      let isTransparentCutout = false;
 
       if (autoRemoveBg) {
         setUploadProgress("Removing background with AI...");
-        try {
-          const { removeBackground } = await import(
-            "@imgly/background-removal"
-          );
-          const transparentBlob = await removeBackground(file, {
-            model: "medium" as unknown as "isnet_fp16",
-            output: { format: "image/png" },
-            progress: (_key: string, current: number, total: number) => {
-              if (total > 0) {
-                const pct = Math.min(100, Math.round((current / total) * 100));
-                setUploadProgress(`Removing background with AI... ${pct}%`);
-              } else {
-                setUploadProgress("Removing background with AI...");
-              }
-            },
-          });
-          fileToUpload = new File([transparentBlob], "bottle-cutout.png", {
-            type: "image/png",
-          });
-        } catch (aiErr) {
-          console.warn("AI background removal failed, uploading original:", aiErr);
-          bgFallbackWarning = true;
-        }
+        const { removeBackground } = await import(
+          "@imgly/background-removal"
+        );
+        const transparentBlob = await removeBackground(file, {
+          publicPath:
+            "https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/",
+          model: "isnet_fp16",
+          output: { format: "image/png" },
+          progress: (_key: string, current: number, total: number) => {
+            if (total > 0) {
+              const pct = Math.min(100, Math.round((current / total) * 100));
+              setUploadProgress(`Removing background with AI... ${pct}%`);
+            } else {
+              setUploadProgress("Removing background with AI...");
+            }
+          },
+        });
+
+        setUploadProgress("Trimming & verifying cutout...");
+        fileToUpload = await trimTransparentPng(transparentBlob);
+        isTransparentCutout = true;
       }
 
       setUploadProgress("Uploading to Vercel Blob...");
       const url = await uploadProductImage(fileToUpload);
-      setEditing((prev) => (prev ? { ...prev, imageUrl: url } : prev));
+      setEditing((prev) =>
+        prev
+          ? {
+              ...prev,
+              imageUrl: url,
+              hasTransparentBg: isTransparentCutout,
+            }
+          : prev
+      );
 
-      if (bgFallbackWarning) {
+      if (isTransparentCutout) {
         showToast(
-          "AI background removal failed on this device — uploaded original image.",
-          "warning"
+          "Background removed, auto-trimmed & uploaded to Vercel Blob."
         );
-      } else if (autoRemoveBg) {
-        showToast("Background removed & cutout uploaded to Vercel Blob.");
       } else {
         showToast("Image uploaded to Vercel Blob.");
       }
     } catch (err) {
-      showToast(
+      const message =
         err instanceof Error
           ? err.message
-          : "Failed to upload image to Vercel Blob.",
-        "error"
-      );
+          : "Failed to process or upload bottle image.";
+      setUploadError(message);
+      showToast(message, "error");
     } finally {
       setUploading(false);
       setUploadProgress(null);
@@ -519,6 +526,17 @@ export default function ProductsTab({
                     placeholder="Or paste image URL"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
                   />
+                  {editing.hasTransparentBg && !uploadError && (
+                    <p className="text-[11px] font-semibold text-emerald-800">
+                      ✓ Verified transparent cutout — will stand directly on the
+                      stone pedestal.
+                    </p>
+                  )}
+                  {uploadError && (
+                    <p className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                      {uploadError}
+                    </p>
+                  )}
                 </div>
               </div>
 

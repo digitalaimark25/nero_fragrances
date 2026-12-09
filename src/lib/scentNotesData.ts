@@ -178,17 +178,26 @@ export function resolveOrbitNoteAssets(
 
 export function resolveBottleCutoutUrl(
   slug: string,
-  fallbackImageUrl: string
+  fallbackImageUrl: string,
+  hasTransparentBg?: boolean
 ): { cutoutUrl: string; isExactCutout: boolean } {
   const s = (slug || "").toLowerCase();
-  if (s.includes("cinnamon")) {
-    return { cutoutUrl: "/images/cinnamon-rush-cutout.png", isExactCutout: true };
+  const isDefaultLocal = !fallbackImageUrl || fallbackImageUrl.startsWith("/images/");
+
+  if (isDefaultLocal) {
+    if (s.includes("cinnamon")) {
+      return { cutoutUrl: "/images/cinnamon-rush-cutout.png", isExactCutout: true };
+    }
+    if (s.includes("inferno")) {
+      return { cutoutUrl: "/images/inferno-cutout.png", isExactCutout: true };
+    }
+    if (s.includes("coconut")) {
+      return { cutoutUrl: "/images/coconut-nero-cutout.png", isExactCutout: true };
+    }
   }
-  if (s.includes("inferno")) {
-    return { cutoutUrl: "/images/inferno-cutout.png", isExactCutout: true };
-  }
-  if (s.includes("coconut")) {
-    return { cutoutUrl: "/images/coconut-nero-cutout.png", isExactCutout: true };
-  }
-  return { cutoutUrl: fallbackImageUrl, isExactCutout: false };
+
+  return {
+    cutoutUrl: fallbackImageUrl,
+    isExactCutout: Boolean(hasTransparentBg),
+  };
 }

@@ -48,6 +48,7 @@ export interface Product {
   price100ml: number;
   compareAtPrice?: number;
   imageUrl: string;
+  hasTransparentBg?: boolean;
   notes: string[];
   orbitNotes?: string[];
   pyramid: ScentPyramid;

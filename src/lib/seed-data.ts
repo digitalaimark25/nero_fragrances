@@ -12,6 +12,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     price100ml: 1950,
     compareAtPrice: 1500,
     imageUrl: "/images/cinnamon-rush.jpg",
+    hasTransparentBg: true,
     notes: ["Cinnamon", "Caramel", "Vanilla", "Amberwood"],
     orbitNotes: ["cinnamon", "caramel", "vanilla"],
     pyramid: {
@@ -39,6 +40,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     price100ml: 1950,
     compareAtPrice: 1500,
     imageUrl: "/images/inferno.jpg",
+    hasTransparentBg: true,
     notes: ["Spiced Amber", "Smoky Woods", "Vanilla"],
     orbitNotes: ["amber", "smoky-woods", "vanilla"],
     pyramid: {
@@ -66,6 +68,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     price100ml: 1850,
     compareAtPrice: 1450,
     imageUrl: "/images/coconut-nero.jpg",
+    hasTransparentBg: true,
     notes: ["Coconut", "Pineapple", "Fresh Ginger"],
     orbitNotes: ["coconut", "pineapple", "ginger"],
     pyramid: {
