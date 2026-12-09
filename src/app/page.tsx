@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { ShoppingBag, Sparkles, Star, Zap } from "lucide-react";
 import AnnouncementMarquee from "@/components/storefront/AnnouncementMarquee";
 import CheckoutDrawer from "@/components/storefront/CheckoutDrawer";
@@ -14,7 +15,13 @@ import ReviewsSection from "@/components/storefront/ReviewsSection";
 import ScentFinderModal from "@/components/storefront/ScentFinderModal";
 import { DEFAULT_SETTINGS, SAMPLE_PRODUCTS } from "@/lib/seed-data";
 import { subscribeProducts, subscribeSettings } from "@/lib/store-service";
-import { CartItem, Product, ScentCategory, StoreSettings } from "@/types/nero";
+import {
+  CartItem,
+  FragranceGender,
+  Product,
+  ScentCategory,
+  StoreSettings,
+} from "@/types/nero";
 
 const FILTER_TABS: ("All Scents" | ScentCategory)[] = [
   "All Scents",
@@ -24,11 +31,20 @@ const FILTER_TABS: ("All Scents" | ScentCategory)[] = [
   "Woody & Oud",
 ];
 
+const GENDER_TABS: { id: "all" | FragranceGender; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "for-him", label: "For Him" },
+  { id: "for-her", label: "For Her" },
+];
+
 const CART_STORAGE_KEY = "nero_cart_v1";
 
 export default function StorefrontPage() {
   const [products, setProducts] = useState<Product[]>(SAMPLE_PRODUCTS);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [activeGender, setActiveGender] = useState<"all" | FragranceGender>(
+    "all"
+  );
   const [activeFilter, setActiveFilter] = useState<"All Scents" | ScentCategory>(
     "All Scents"
   );
@@ -86,9 +102,15 @@ export default function StorefrontPage() {
   }, []);
 
   const filteredProducts = useMemo(() => {
-    if (activeFilter === "All Scents") return products;
-    return products.filter((p) => p.category === activeFilter);
-  }, [products, activeFilter]);
+    return products.filter((p) => {
+      const productGender: FragranceGender = p.gender || "for-him";
+      const matchesGender =
+        activeGender === "all" || productGender === activeGender;
+      const matchesCategory =
+        activeFilter === "All Scents" || p.category === activeFilter;
+      return matchesGender && matchesCategory;
+    });
+  }, [products, activeGender, activeFilter]);
 
   const cartCount = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
@@ -239,6 +261,40 @@ export default function StorefrontPage() {
             </button>
           </div>
 
+          {/* Editorial Classification Tabs: All | For Him | For Her */}
+          <div className="mb-4">
+            <div className="inline-flex items-center p-1 rounded-full bg-[#EFEAE2] border border-[#1C1917]/10">
+              {GENDER_TABS.map((tab) => {
+                const active = activeGender === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveGender(tab.id)}
+                    className={`relative px-5 py-2 rounded-full text-xs font-semibold tracking-[0.08em] uppercase transition-colors cursor-pointer ${
+                      active
+                        ? "text-[#FAF7F2]"
+                        : "text-[#1C1917]/75 hover:text-[#1C1917]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="genderFilterPill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 32,
+                        }}
+                        className="absolute inset-0 rounded-full bg-[#1C1917] -z-0"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Horizontal Scrollable Scent Vibe Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 mb-7">
             {FILTER_TABS.map((tab) => {
@@ -271,7 +327,10 @@ export default function StorefrontPage() {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveFilter("All Scents")}
+                onClick={() => {
+                  setActiveGender("all");
+                  setActiveFilter("All Scents");
+                }}
                 className="mt-4 px-5 py-2.5 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
               >
                 Show All Scents

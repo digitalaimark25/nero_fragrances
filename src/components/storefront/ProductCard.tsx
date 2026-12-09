@@ -63,7 +63,8 @@ export default function ProductCard({
       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
         <div>
           <p className="text-[10px] font-semibold tracking-[0.22em] uppercase text-[#A6823C]">
-            {product.concentration || "EXTRAIT DE PARFUM"}
+            {product.concentration || "EXTRAIT DE PARFUM"} •{" "}
+            {product.gender === "for-her" ? "FOR HER" : "FOR HIM"}
           </p>
 
           <div className="mt-1 flex items-baseline justify-between gap-2">

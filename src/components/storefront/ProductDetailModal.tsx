@@ -88,10 +88,14 @@ export default function ProductDetailModal({
               {/* Right Details & Scent Pyramid */}
               <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.22em] uppercase text-[#A6823C]">
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold tracking-[0.22em] uppercase text-[#A6823C]">
                     <span>{product.concentration}</span>
                     <span>•</span>
                     <span>{product.category}</span>
+                    <span>•</span>
+                    <span>
+                      {product.gender === "for-her" ? "FOR HER" : "FOR HIM"}
+                    </span>
                   </div>
 
                   <h2 className="mt-1.5 font-serif text-3xl sm:text-4xl font-medium text-[#1C1917]">

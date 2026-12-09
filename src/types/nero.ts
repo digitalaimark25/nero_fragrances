@@ -4,6 +4,8 @@ export type ScentCategory =
   | "Fresh & Tropical"
   | "Woody & Oud";
 
+export type FragranceGender = "for-him" | "for-her";
+
 export type StockStatus = "In Stock" | "Low Stock" | "Sold Out";
 
 export type Governorate =
@@ -44,6 +46,7 @@ export interface Product {
   subtitle: string;
   concentration: string;
   category: ScentCategory;
+  gender?: FragranceGender;
   price: number; // Default 50ml price in EGP
   price100ml: number;
   compareAtPrice?: number;

@@ -22,7 +22,12 @@ import {
 } from "@/lib/scentNotesData";
 import { trimTransparentPng } from "@/lib/image-trim";
 import { uploadProductImage } from "@/lib/store-service";
-import { Product, ScentCategory, StockStatus } from "@/types/nero";
+import {
+  FragranceGender,
+  Product,
+  ScentCategory,
+  StockStatus,
+} from "@/types/nero";
 
 interface ProductsTabProps {
   products: Product[];
@@ -48,6 +53,7 @@ function createBlankProduct(): Product {
     subtitle: "",
     concentration: "EXTRAIT DE PARFUM",
     category: "Warm & Spicy",
+    gender: "for-him",
     price: 1250,
     price100ml: 1950,
     compareAtPrice: 1500,
@@ -114,6 +120,7 @@ export default function ProductsTab({
     const cardImage = product.image || product.imageUrl;
     setEditing({
       ...product,
+      gender: product.gender || "for-him",
       image: cardImage,
       imageUrl: cardImage,
       cutoutImage: product.cutoutImage || "",
@@ -288,9 +295,9 @@ export default function ProductsTab({
     if (!editing || !editing.name.trim()) return;
 
     const selectedOrbit = editing.orbitNotes || [];
-    if (selectedOrbit.length !== 3) {
+    if (selectedOrbit.length < 1 || selectedOrbit.length > 3) {
       setOrbitError(
-        `Please select exactly 3 Orbiting Scent Notes (${selectedOrbit.length}/3 selected).`
+        `Please select 1 to 3 Orbiting Scent Notes (${selectedOrbit.length}/3 selected).`
       );
       return;
     }
@@ -435,9 +442,14 @@ export default function ProductsTab({
                 </div>
 
                 <div className="p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A6823C]">
-                    {product.category}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A6823C]">
+                      {product.category}
+                    </p>
+                    <span className="px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/12 text-[10px] font-semibold text-[#1C1917]">
+                      {product.gender === "for-her" ? "For Her" : "For Him"}
+                    </span>
+                  </div>
                   <h3 className="font-serif text-2xl text-[#1C1917] mt-0.5">
                     {product.name}
                   </h3>
@@ -779,6 +791,39 @@ export default function ProductsTab({
                 </div>
               </div>
 
+              {/* Classification (For Him / For Her) */}
+              <div>
+                <label className="block text-xs font-semibold text-[#5C554E] mb-1.5">
+                  Classification
+                </label>
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#EFEAE2] border border-[#1C1917]/10">
+                  {(
+                    [
+                      { id: "for-him", label: "For Him" },
+                      { id: "for-her", label: "For Her" },
+                    ] as { id: FragranceGender; label: string }[]
+                  ).map((option) => {
+                    const active = (editing.gender || "for-him") === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() =>
+                          setEditing({ ...editing, gender: option.id })
+                        }
+                        className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          active
+                            ? "bg-[#1C1917] text-[#FAF7F2] shadow-xs"
+                            : "text-[#1C1917]/75 hover:text-[#1C1917]"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#5C554E] mb-1">
@@ -817,21 +862,22 @@ export default function ProductsTab({
                 </label>
               </div>
 
-              {/* Required 3-Note Orbiting Scent Selector */}
+              {/* Flexible 1-to-3 Orbiting Scent Selector */}
               <div className="rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold text-[#1C1917]">
-                      Orbiting Scent Notes (Select exactly 3) *
+                      Orbiting Scent Notes (Select 1 to 3) *
                     </p>
                     <p className="text-[11px] text-[#5C554E]">
-                      These 3 illustrated notes orbit around the bottle in the
+                      Select 1, 2, or 3 notes to orbit around the bottle in the
                       Product Detail view.
                     </p>
                   </div>
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                      (editing.orbitNotes?.length || 0) === 3
+                      (editing.orbitNotes?.length || 0) >= 1 &&
+                      (editing.orbitNotes?.length || 0) <= 3
                         ? "bg-emerald-100 text-emerald-900"
                         : "bg-amber-100 text-amber-900"
                     }`}

@@ -103,7 +103,8 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
       >
         {/* LAYER 2 (z-10) & LAYER 4 (z-30): Proportional Diagonal 3D Orbiting Ingredients */}
         {orbitNotes.map((note, idx) => {
-          const theta = phase + (idx * Math.PI * 2) / 3;
+          const count = Math.max(1, orbitNotes.length);
+          const theta = phase + (idx * Math.PI * 2) / count;
           const baseX = Math.cos(theta) * radiusX;
           const baseY = Math.sin(theta) * radiusY;
 

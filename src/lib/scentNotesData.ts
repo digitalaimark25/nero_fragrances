@@ -151,7 +151,7 @@ export function resolveOrbitNoteAssets(
         return SCENT_NOTES_BY_ID[id];
       })
       .filter(Boolean);
-    if (mapped.length === 3) return mapped;
+    if (mapped.length >= 1) return mapped.slice(0, 3);
   }
 
   if (fallbackNames && fallbackNames.length > 0) {
