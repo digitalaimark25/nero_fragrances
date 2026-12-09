@@ -10,15 +10,16 @@ import {
   X,
 } from "lucide-react";
 import {
-  deleteProduct,
-  seedSampleData,
-  uploadProductImage,
-  upsertProduct,
-} from "@/lib/store-service";
+  adminDeleteProduct,
+  adminSeedSamples,
+  adminUpsertProduct,
+} from "@/lib/admin-api";
+import { uploadProductImage } from "@/lib/store-service";
 import { Product, ScentCategory, StockStatus } from "@/types/nero";
 
 interface ProductsTabProps {
   products: Product[];
+  onRefresh?: () => void;
 }
 
 const CATEGORIES: ScentCategory[] = [
@@ -59,7 +60,7 @@ function createBlankProduct(): Product {
   };
 }
 
-export default function ProductsTab({ products }: ProductsTabProps) {
+export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
   const [editing, setEditing] = useState<Product | null>(null);
   const [notesInput, setNotesInput] = useState("");
   const [topInput, setTopInput] = useState("");
@@ -86,8 +87,9 @@ export default function ProductsTab({ products }: ProductsTabProps) {
   const handleSeedSamples = async () => {
     setSeeding(true);
     try {
-      const res = await seedSampleData();
+      const res = await adminSeedSamples();
       showToast(`Seeded ${res.seededCount} sample perfumes & store defaults.`);
+      onRefresh?.();
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to seed sample products."
@@ -143,9 +145,10 @@ export default function ProductsTab({ products }: ProductsTabProps) {
         },
       };
 
-      await upsertProduct(finalProduct);
+      await adminUpsertProduct(finalProduct);
       setEditing(null);
       showToast(`Saved "${finalProduct.name}".`);
+      onRefresh?.();
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to save fragrance."
@@ -158,8 +161,9 @@ export default function ProductsTab({ products }: ProductsTabProps) {
   const handleDelete = async (p: Product) => {
     if (!window.confirm(`Delete "${p.name}" permanently?`)) return;
     try {
-      await deleteProduct(p.id);
+      await adminDeleteProduct(p.id);
       showToast(`Deleted "${p.name}".`);
+      onRefresh?.();
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to delete fragrance."

@@ -4,20 +4,22 @@ import React, { useState } from "react";
 import { Plus, Save, Tag, Trash2 } from "lucide-react";
 import { GOVERNORATES } from "@/lib/seed-data";
 import {
-  deletePromoCode,
-  updateStoreSettings,
-  upsertPromoCode,
-} from "@/lib/store-service";
+  adminDeletePromo,
+  adminUpdateSettings,
+  adminUpsertPromo,
+} from "@/lib/admin-api";
 import { Governorate, PromoCode, StoreSettings } from "@/types/nero";
 
 interface SettingsTabProps {
   settings: StoreSettings;
   promoCodes: PromoCode[];
+  onRefresh?: () => void;
 }
 
 export default function SettingsTab({
   settings,
   promoCodes,
+  onRefresh,
 }: SettingsTabProps) {
   const [draft, setDraft] = useState<Partial<StoreSettings>>({});
   const form: StoreSettings = {
@@ -41,10 +43,11 @@ export default function SettingsTab({
     e.preventDefault();
     setSaving(true);
     try {
-      await updateStoreSettings(form);
+      await adminUpdateSettings(form);
       setDraft({});
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 2200);
+      onRefresh?.();
     } finally {
       setSaving(false);
     }
@@ -54,7 +57,7 @@ export default function SettingsTab({
     e.preventDefault();
     const clean = newCode.trim().toUpperCase();
     if (!clean) return;
-    await upsertPromoCode({
+    await adminUpsertPromo({
       id: clean.toLowerCase(),
       code: clean,
       type: newType,
@@ -62,10 +65,12 @@ export default function SettingsTab({
       active: true,
     });
     setNewCode("");
+    onRefresh?.();
   };
 
   const handleTogglePromo = async (promo: PromoCode) => {
-    await upsertPromoCode({ ...promo, active: !promo.active });
+    await adminUpsertPromo({ ...promo, active: !promo.active });
+    onRefresh?.();
   };
 
   return (
@@ -249,7 +254,10 @@ export default function SettingsTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => deletePromoCode(promo.id)}
+                  onClick={async () => {
+                    await adminDeletePromo(promo.id);
+                    onRefresh?.();
+                  }}
                   className="p-1.5 rounded-full hover:bg-red-50 text-red-700 cursor-pointer"
                   aria-label={`Delete ${promo.code}`}
                 >

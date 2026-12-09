@@ -13,11 +13,12 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { updateOrderStatus } from "@/lib/store-service";
+import { adminUpdateOrderStatus } from "@/lib/admin-api";
 import { Order, OrderStatus } from "@/types/nero";
 
 interface OrdersTabProps {
   orders: Order[];
+  onRefresh?: () => void;
 }
 
 const STATUS_TABS: ("All" | OrderStatus)[] = [
@@ -45,7 +46,7 @@ function csvEscape(val: string | number | undefined): string {
   return s;
 }
 
-export default function OrdersTab({ orders }: OrdersTabProps) {
+export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
   const [statusFilter, setStatusFilter] = useState<"All" | OrderStatus>("All");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -68,10 +69,11 @@ export default function OrdersTab({ orders }: OrdersTabProps) {
   const handleStatusChange = async (orderId: string, status: OrderStatus) => {
     setUpdatingId(orderId);
     try {
-      await updateOrderStatus(orderId, status);
+      await adminUpdateOrderStatus(orderId, status);
       if (selectedOrder?.id === orderId) {
         setSelectedOrder({ ...selectedOrder, status });
       }
+      onRefresh?.();
     } finally {
       setUpdatingId(null);
     }

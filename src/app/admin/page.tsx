@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -8,12 +8,15 @@ import {
   Lock,
   LogOut,
   Package,
+  RefreshCw,
   Settings,
   ShoppingBag,
 } from "lucide-react";
 import OrdersTab from "@/components/admin/OrdersTab";
 import ProductsTab from "@/components/admin/ProductsTab";
 import SettingsTab from "@/components/admin/SettingsTab";
+import { fetchAdminStore } from "@/lib/admin-api";
+import { isFirebaseConfigured } from "@/lib/firebase";
 import {
   DEFAULT_PROMO_CODES,
   DEFAULT_SETTINGS,
@@ -46,6 +49,28 @@ export default function AdminDashboardPage() {
     useState<PromoCode[]>(DEFAULT_PROMO_CODES);
   const [backendMode, setBackendMode] = useState<"firebase" | "demo">("demo");
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAdminData = useCallback(async () => {
+    if (!isFirebaseConfigured()) return;
+    setRefreshing(true);
+    try {
+      const data = await fetchAdminStore();
+      setOrders(data.orders);
+      setProducts(data.products);
+      setSettings(data.settings);
+      setPromoCodes(data.promoCodes);
+      setFirestoreError(null);
+    } catch (err) {
+      setFirestoreError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load admin data from Firestore."
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetch("/api/admin/auth")
@@ -60,14 +85,17 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     if (!authenticated) return;
-    const handleFsErr = (err: Error) => {
-      setFirestoreError(err.message);
-    };
-    const u1 = subscribeOrders((list) => {
-      setFirestoreError(null);
-      setOrders(list);
-    }, handleFsErr);
-    const u2 = subscribeProducts(setProducts, handleFsErr);
+
+    if (isFirebaseConfigured()) {
+      void Promise.resolve().then(() => loadAdminData());
+      const poll = setInterval(() => {
+        void loadAdminData();
+      }, 15000);
+      return () => clearInterval(poll);
+    }
+
+    const u1 = subscribeOrders(setOrders);
+    const u2 = subscribeProducts(setProducts);
     const u3 = subscribeSettings(setSettings);
     const u4 = subscribePromoCodes(setPromoCodes);
     return () => {
@@ -76,7 +104,7 @@ export default function AdminDashboardPage() {
       u3();
       u4();
     };
-  }, [authenticated]);
+  }, [authenticated, loadAdminData]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,6 +230,21 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {backendMode === "firebase" && (
+              <button
+                type="button"
+                onClick={() => void loadAdminData()}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFEAE2] hover:bg-[#E6DFD3] text-xs font-semibold cursor-pointer"
+                title="Refresh Firestore data"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+                />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            )}
+
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${
                 backendMode === "firebase"
@@ -272,20 +315,27 @@ export default function AdminDashboardPage() {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {firestoreError && (
           <div className="rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3 text-xs text-amber-950">
-            <p className="font-bold">Firestore Notice: {firestoreError}</p>
+            <p className="font-bold">Firestore Admin Setup: {firestoreError}</p>
             <p className="mt-1 text-amber-900">
-              If your Firestore Security Rules require{" "}
-              <code>request.auth.token.admin == true</code>, client SDK writes
-              from <code>/admin</code> will be blocked unless Firebase Auth
-              admin claims or server-side <code>firebase-admin</code> routes are
-              configured.
+              In Firebase Console → Project Settings → Service Accounts →{" "}
+              <strong>Generate new private key</strong>, then paste the JSON
+              into Vercel Environment Variables as{" "}
+              <code>FIREBASE_SERVICE_ACCOUNT_KEY</code> and redeploy.
             </p>
           </div>
         )}
-        {activeTab === "orders" && <OrdersTab orders={orders} />}
-        {activeTab === "products" && <ProductsTab products={products} />}
+        {activeTab === "orders" && (
+          <OrdersTab orders={orders} onRefresh={loadAdminData} />
+        )}
+        {activeTab === "products" && (
+          <ProductsTab products={products} onRefresh={loadAdminData} />
+        )}
         {activeTab === "settings" && (
-          <SettingsTab settings={settings} promoCodes={promoCodes} />
+          <SettingsTab
+            settings={settings}
+            promoCodes={promoCodes}
+            onRefresh={loadAdminData}
+          />
         )}
       </main>
     </div>
