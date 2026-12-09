@@ -96,86 +96,92 @@ export default function ProductOrbitStage({ product }: ProductOrbitStageProps) {
         />
       )}
 
-      {/* LAYER 2 (z-10) & LAYER 4 (z-30): Proportional Diagonal 3D Orbiting Ingredients */}
-      {orbitNotes.map((note, idx) => {
-        const theta = phase + (idx * Math.PI * 2) / 3;
-        const baseX = Math.cos(theta) * radiusX;
-        const baseY = Math.sin(theta) * radiusY;
+      {/* Unified BottleOrbitAssembly: Bottle Cutout + Contact Shadow + Orbiting Notes */}
+      <div
+        aria-label="BottleOrbitAssembly"
+        className="absolute inset-0 pointer-events-none"
+      >
+        {/* LAYER 2 (z-10) & LAYER 4 (z-30): Proportional Diagonal 3D Orbiting Ingredients */}
+        {orbitNotes.map((note, idx) => {
+          const theta = phase + (idx * Math.PI * 2) / 3;
+          const baseX = Math.cos(theta) * radiusX;
+          const baseY = Math.sin(theta) * radiusY;
 
-        const x = baseX * COS_TILT - baseY * SIN_TILT;
-        const y = baseX * SIN_TILT + baseY * COS_TILT;
+          const x = baseX * COS_TILT - baseY * SIN_TILT;
+          const y = baseX * SIN_TILT + baseY * COS_TILT;
 
-        const depth = Math.sin(theta); // -1 (far back) -> +1 (front)
-        const isFront = !isExactCutout || depth >= 0;
-        const zIndex = isFront ? 30 : 10;
+          const depth = Math.sin(theta); // -1 (far back) -> +1 (front)
+          const isFront = !isExactCutout || depth >= 0;
+          const zIndex = isFront ? 30 : 10;
 
-        // Scale: 0.72 in back -> 1.10 in front
-        const scale = isFront
-          ? 0.96 + Math.max(0, depth) * 0.14
-          : 0.72 + (depth + 1) * 0.2;
-        const opacity = isFront ? 1 : 0.74 + (depth + 1) * 0.2;
-        const blurPx = isFront ? 0 : Math.abs(depth) * 1.4;
-        const swayDeg = Math.cos(theta) * 8;
+          // Scale: 0.72 in back -> 1.10 in front
+          const scale = isFront
+            ? 0.96 + Math.max(0, depth) * 0.14
+            : 0.72 + (depth + 1) * 0.2;
+          const opacity = isFront ? 1 : 0.74 + (depth + 1) * 0.2;
+          const blurPx = isFront ? 0 : Math.abs(depth) * 1.4;
+          const swayDeg = Math.cos(theta) * 8;
 
-        const studioFilter = [
-          "sepia(0.12)",
-          "saturate(0.95)",
-          "brightness(0.95)",
-          "contrast(1.05)",
-          "drop-shadow(6px 12px 14px rgba(28, 25, 23, 0.28))",
-          blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
+          const studioFilter = [
+            "sepia(0.12)",
+            "saturate(0.95)",
+            "brightness(0.95)",
+            "contrast(1.05)",
+            "drop-shadow(6px 12px 14px rgba(28, 25, 23, 0.28))",
+            blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
 
-        return (
-          <div
-            key={note.id}
-            style={{
-              transform: `translate3d(calc(-50% + ${x.toFixed(
-                1
-              )}px), calc(-50% + ${y.toFixed(1)}px), 0) scale(${scale.toFixed(
-                3
-              )})`,
-              opacity,
-              zIndex,
-            }}
-            className="absolute top-[48%] left-1/2 flex items-center justify-center pointer-events-none will-change-transform"
-          >
-            <img
-              src={note.imageUrl}
-              alt={note.name}
+          return (
+            <div
+              key={note.id}
               style={{
-                filter: studioFilter,
-                transform: `rotate(${swayDeg.toFixed(2)}deg)`,
+                transform: `translate3d(calc(-50% + ${x.toFixed(
+                  1
+                )}px), calc(-50% + ${y.toFixed(1)}px), 0) scale(${scale.toFixed(
+                  3
+                )})`,
+                opacity,
+                zIndex,
               }}
-              className="w-14 h-14 md:w-16 md:h-16 object-contain will-change-transform"
-            />
-          </div>
-        );
-      })}
+              className="absolute top-[38%] left-1/2 flex items-center justify-center pointer-events-none will-change-transform"
+            >
+              <img
+                src={note.imageUrl}
+                alt={note.name}
+                style={{
+                  filter: studioFilter,
+                  transform: `rotate(${swayDeg.toFixed(2)}deg)`,
+                }}
+                className="w-14 h-14 md:w-16 md:h-16 object-contain will-change-transform"
+              />
+            </div>
+          );
+        })}
 
-      {/* LAYER 3 (z-20): Bottle Cutout Anchored at 18% Pedestal Surface + Contact Shadow */}
-      {isExactCutout && (
-        <>
-          <div
-            aria-hidden="true"
-            className="absolute bottom-[17.5%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
-          />
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute bottom-[18%] left-1/2 -translate-x-1/2 z-20 h-[72%] w-full flex items-end justify-center pointer-events-none"
-          >
-            <img
-              src={cutoutUrl}
-              alt={`${product.name} — Nero Extrait de Parfum`}
-              className="h-full w-auto max-w-[60%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
+        {/* LAYER 3 (z-20): Bottle Cutout Anchored at 28% Pedestal Surface + Contact Shadow */}
+        {isExactCutout && (
+          <>
+            <div
+              aria-hidden="true"
+              className="absolute bottom-[27.5%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
             />
-          </motion.div>
-        </>
-      )}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute bottom-[28%] left-1/2 -translate-x-1/2 z-20 h-[70%] w-full flex items-end justify-center pointer-events-none"
+            >
+              <img
+                src={cutoutUrl}
+                alt={`${product.name} — Nero Extrait de Parfum`}
+                className="h-full w-auto max-w-[58%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
+              />
+            </motion.div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
