@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Clock, Droplets, ShoppingBag, Star, X, Zap } from "lucide-react";
-import ProductImageContainer from "@/components/storefront/ProductImageContainer";
+import ProductOrbitStage from "@/components/storefront/ProductOrbitStage";
 import { Product } from "@/types/nero";
 
 interface ProductDetailModalProps {
@@ -80,9 +80,9 @@ export default function ProductDetailModal({
           {/* Scrollable Content */}
           <div className="overflow-y-auto flex-1 pb-24 sm:pb-6">
             <div className="grid grid-cols-1 md:grid-cols-12">
-              {/* Left 3D Depth-Layered Bottle & Orbiting Ingredients Stage */}
+              {/* Left 3D Wrap-Around Orbiting Ingredients Stage */}
               <div className="md:col-span-5">
-                <ProductImageContainer product={product} />
+                <ProductOrbitStage product={product} />
               </div>
 
               {/* Right Details & Scent Pyramid */}

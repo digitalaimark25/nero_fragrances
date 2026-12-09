@@ -50,7 +50,7 @@ function createBlankProduct(): Product {
     compareAtPrice: 1500,
     imageUrl: "/images/cinnamon-rush.jpg",
     notes: ["Amber", "Vanilla", "Musk"],
-    orbitNotes: ["amber", "vanilla", "musk"],
+    orbitNotes: ["amber", "vanilla", "cinnamon"],
     pyramid: {
       top: ["Bergamot", "Pink Pepper"],
       heart: ["Warm Amber", "Spiced Honey"],
