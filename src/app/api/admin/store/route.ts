@@ -91,7 +91,12 @@ type AdminActionBody =
   | { action: "seed" }
   | { action: "upsertProduct"; product: Product }
   | { action: "deleteProduct"; productId: string }
-  | { action: "updateOrderStatus"; orderId: string; status: OrderStatus }
+  | {
+      action: "updateOrderStatus";
+      orderId: string;
+      status: OrderStatus;
+      refundReason?: string;
+    }
   | { action: "updateSettings"; settings: StoreSettings }
   | { action: "upsertPromo"; promo: PromoCode }
   | { action: "deletePromo"; promoId: string };
@@ -152,10 +157,16 @@ export async function POST(req: NextRequest) {
       }
 
       case "updateOrderStatus": {
-        await db
-          .collection("orders")
-          .doc(body.orderId)
-          .update({ status: body.status });
+        const updatePayload: Record<string, unknown> = {
+          status: body.status,
+        };
+        if (body.status === "Refunded") {
+          updatePayload.refundedAt = Date.now();
+          if (body.refundReason?.trim()) {
+            updatePayload.refundReason = body.refundReason.trim();
+          }
+        }
+        await db.collection("orders").doc(body.orderId).update(updatePayload);
         return NextResponse.json({ ok: true });
       }
 

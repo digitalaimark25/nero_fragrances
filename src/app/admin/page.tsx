@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BarChart3,
   Database,
   Lock,
   LogOut,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import OrdersTab from "@/components/admin/OrdersTab";
 import ProductsTab from "@/components/admin/ProductsTab";
+import ReportsTab from "@/components/admin/ReportsTab";
 import SettingsTab from "@/components/admin/SettingsTab";
 import { fetchAdminStore } from "@/lib/admin-api";
 import { isFirebaseConfigured } from "@/lib/firebase";
@@ -31,7 +33,7 @@ import {
 } from "@/lib/store-service";
 import { Order, Product, PromoCode, StoreSettings } from "@/types/nero";
 
-type AdminTab = "orders" | "products" | "settings";
+type AdminTab = "orders" | "products" | "reports" | "settings";
 
 export default function AdminDashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -272,7 +274,7 @@ export default function AdminDashboardPage() {
 
       {/* Tab Navigation */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-        <div className="inline-flex p-1 rounded-full bg-[#EFEAE2] border border-[#1C1917]/10 gap-1">
+        <div className="inline-flex flex-wrap p-1 rounded-2xl sm:rounded-full bg-[#EFEAE2] border border-[#1C1917]/10 gap-1">
           {[
             {
               id: "orders" as AdminTab,
@@ -283,6 +285,11 @@ export default function AdminDashboardPage() {
               id: "products" as AdminTab,
               label: `Products (${products.length})`,
               icon: ShoppingBag,
+            },
+            {
+              id: "reports" as AdminTab,
+              label: "Reports",
+              icon: BarChart3,
             },
             {
               id: "settings" as AdminTab,
@@ -330,6 +337,7 @@ export default function AdminDashboardPage() {
         {activeTab === "products" && (
           <ProductsTab products={products} onRefresh={loadAdminData} />
         )}
+        {activeTab === "reports" && <ReportsTab orders={orders} />}
         {activeTab === "settings" && (
           <SettingsTab
             settings={settings}

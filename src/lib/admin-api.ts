@@ -75,13 +75,19 @@ export async function adminDeleteProduct(productId: string): Promise<void> {
 
 export async function adminUpdateOrderStatus(
   orderId: string,
-  status: OrderStatus
+  status: OrderStatus,
+  refundReason?: string
 ): Promise<void> {
   if (!isFirebaseConfigured()) {
-    await updateLocalOrderStatus(orderId, status);
+    await updateLocalOrderStatus(orderId, status, refundReason);
     return;
   }
-  await postAdminAction({ action: "updateOrderStatus", orderId, status });
+  await postAdminAction({
+    action: "updateOrderStatus",
+    orderId,
+    status,
+    ...(refundReason?.trim() ? { refundReason: refundReason.trim() } : {}),
+  });
 }
 
 export async function adminUpdateSettings(

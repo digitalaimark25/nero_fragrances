@@ -9,10 +9,16 @@ import {
   MapPin,
   Package,
   Phone,
+  RotateCcw,
   Truck,
   X,
   XCircle,
 } from "lucide-react";
+import {
+  formatAddressLine,
+  getAddressParts,
+  isStructuredAddress,
+} from "@/lib/address";
 import { adminUpdateOrderStatus } from "@/lib/admin-api";
 import { Order, OrderStatus } from "@/types/nero";
 
@@ -27,6 +33,7 @@ const STATUS_TABS: ("All" | OrderStatus)[] = [
   "Confirmed",
   "Dispatched",
   "Delivered",
+  "Refunded",
   "Canceled",
 ];
 
@@ -35,6 +42,7 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   Confirmed: "bg-blue-100 text-blue-900 border-blue-300",
   Dispatched: "bg-purple-100 text-purple-900 border-purple-300",
   Delivered: "bg-emerald-100 text-emerald-900 border-emerald-300",
+  Refunded: "bg-rose-100 text-rose-900 border-rose-300",
   Canceled: "bg-stone-200 text-stone-700 border-stone-300",
 };
 
@@ -51,6 +59,9 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
+  const [refundModalOrder, setRefundModalOrder] = useState<Order | null>(null);
+  const [refundReason, setRefundReason] = useState("");
+
   const filteredOrders = useMemo(() => {
     if (statusFilter === "All") return orders;
     return orders.filter((o) => o.status === statusFilter);
@@ -66,17 +77,38 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
     return map;
   }, [orders]);
 
-  const handleStatusChange = async (orderId: string, status: OrderStatus) => {
+  const handleStatusChange = async (
+    orderId: string,
+    status: OrderStatus,
+    reason?: string
+  ) => {
     setUpdatingId(orderId);
     try {
-      await adminUpdateOrderStatus(orderId, status);
+      await adminUpdateOrderStatus(orderId, status, reason);
       if (selectedOrder?.id === orderId) {
-        setSelectedOrder({ ...selectedOrder, status });
+        setSelectedOrder({
+          ...selectedOrder,
+          status,
+          ...(status === "Refunded"
+            ? {
+                refundedAt: Date.now(),
+                ...(reason?.trim() ? { refundReason: reason.trim() } : {}),
+              }
+            : {}),
+        });
       }
       onRefresh?.();
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const handleConfirmRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundModalOrder) return;
+    await handleStatusChange(refundModalOrder.id, "Refunded", refundReason);
+    setRefundModalOrder(null);
+    setRefundReason("");
   };
 
   // 1-Click Export to Excel/CSV formatted for Egyptian Couriers (Bosta / Mylerz / Aramex)
@@ -87,7 +119,12 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
       "Mobile Number",
       "Email",
       "Governorate",
-      "Detailed Address",
+      "City / Area",
+      "Street Name",
+      "Building No.",
+      "Floor & Apartment",
+      "Landmark / Notes",
+      "Full Address",
       "COD Amount (EGP)",
       "Payment Method",
       "Payment Reference",
@@ -97,11 +134,13 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
       "Is Gift",
       "Gift Note",
       "Order Status",
+      "Refund Reason",
       "Created At",
     ];
 
     const rows = filteredOrders.map((o) => {
       const codAmount = o.paymentMethod === "COD" ? o.total : 0;
+      const addr = getAddressParts(o.address);
       const itemsDesc = o.items
         .map((it) => {
           const bundle =
@@ -119,7 +158,12 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
         o.phone,
         o.email,
         o.governorate,
-        o.address,
+        addr.cityArea,
+        addr.street,
+        addr.building,
+        addr.floorApt || "",
+        addr.landmark || "",
+        formatAddressLine(o.address),
         codAmount,
         o.paymentMethod,
         o.paymentReference || "",
@@ -129,6 +173,7 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
         o.isGift ? "Yes" : "No",
         o.giftNote || "",
         o.status,
+        o.refundReason || "",
         new Date(o.createdAt).toISOString(),
       ]
         .map(csvEscape)
@@ -161,8 +206,8 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
             Orders Management
           </h2>
           <p className="text-xs text-[#5C554E] mt-0.5">
-            Real-time order stream • Export formatted for Bosta, Mylerz &amp;
-            Aramex
+            Structured Egyptian addresses • Export formatted for Bosta, Mylerz
+            &amp; Aramex
           </p>
         </div>
 
@@ -207,7 +252,7 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
             yet
           </p>
           <p className="text-xs text-[#5C554E] mt-1">
-            Orders placed on the storefront appear here in real time.
+            Orders placed on the storefront appear here.
           </p>
         </div>
       ) : (
@@ -238,6 +283,10 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                   {order.customerName} •{" "}
                   <span className="font-normal text-[#5C554E]">
                     {order.phone} • {order.governorate}
+                    {isStructuredAddress(order.address) &&
+                    order.address.cityArea
+                      ? ` (${order.address.cityArea})`
+                      : ""}
                   </span>
                 </div>
 
@@ -251,6 +300,12 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                   </span>{" "}
                   ({order.paymentMethod})
                 </div>
+
+                {order.status === "Refunded" && order.refundReason && (
+                  <p className="text-[11px] text-rose-900">
+                    Refund reason: {order.refundReason}
+                  </p>
+                )}
               </div>
 
               {/* Quick Actions */}
@@ -291,17 +346,34 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                   </button>
                 )}
 
-                {order.status !== "Canceled" && order.status !== "Delivered" && (
+                {order.status !== "Canceled" && order.status !== "Refunded" && (
                   <button
                     type="button"
                     disabled={updatingId === order.id}
-                    onClick={() => handleStatusChange(order.id, "Canceled")}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/15 text-xs font-semibold text-red-800 cursor-pointer hover:bg-red-50"
+                    onClick={() => {
+                      setRefundReason("");
+                      setRefundModalOrder(order);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 cursor-pointer hover:bg-rose-100"
                   >
-                    <XCircle className="w-3.5 h-3.5" />
-                    Cancel
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Mark as Refunded
                   </button>
                 )}
+
+                {order.status !== "Canceled" &&
+                  order.status !== "Delivered" &&
+                  order.status !== "Refunded" && (
+                    <button
+                      type="button"
+                      disabled={updatingId === order.id}
+                      onClick={() => handleStatusChange(order.id, "Canceled")}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/15 text-xs font-semibold text-red-800 cursor-pointer hover:bg-red-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      Cancel
+                    </button>
+                  )}
 
                 <button
                   type="button"
@@ -314,6 +386,81 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Refund Reason Modal */}
+      {refundModalOrder && (
+        <div
+          onClick={() => setRefundModalOrder(null)}
+          className="fixed inset-0 z-50 bg-[#1C1917]/55 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-[#FAF7F2] rounded-3xl p-6 border border-[#1C1917]/12 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#1C1917]/10">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-rose-800">
+                  Process Order Refund
+                </p>
+                <h3 className="font-serif text-2xl text-[#1C1917]">
+                  {refundModalOrder.orderNumber}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRefundModalOrder(null)}
+                className="w-8 h-8 rounded-full bg-[#EFEAE2] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmRefund} className="mt-4 space-y-4">
+              <p className="text-xs text-[#5C554E]">
+                Marking{" "}
+                <span className="font-semibold text-[#1C1917]">
+                  {refundModalOrder.customerName}
+                </span>{" "}
+                ({refundModalOrder.total.toLocaleString()} EGP) as{" "}
+                <strong>Refunded</strong> will record the refund timestamp and
+                deduct this order from Net Revenue in Reports.
+              </p>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                  Refund Reason (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder="e.g. Customer changed mind / Damaged bottle"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRefundModalOrder(null)}
+                  className="px-4 py-2 rounded-full bg-[#EFEAE2] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingId === refundModalOrder.id}
+                  className="px-5 py-2 rounded-full bg-rose-900 hover:bg-rose-950 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {updatingId === refundModalOrder.id
+                    ? "Saving..."
+                    : "Confirm Refund"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -346,19 +493,69 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                 </button>
               </div>
 
-              {/* Customer Info */}
+              {/* Customer & Structured Delivery Info */}
               <div className="rounded-2xl bg-[#EFEAE2] p-4 space-y-2 text-xs">
-                <p className="font-bold text-sm text-[#1C1917]">
-                  {selectedOrder.customerName}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-sm text-[#1C1917]">
+                    {selectedOrder.customerName}
+                  </p>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-[0.1em] border ${
+                      STATUS_STYLES[selectedOrder.status]
+                    }`}
+                  >
+                    {selectedOrder.status}
+                  </span>
+                </div>
                 <p className="flex items-center gap-2 text-[#5C554E]">
                   <Phone className="w-3.5 h-3.5 text-[#A6823C]" />
                   {selectedOrder.phone} • {selectedOrder.email}
                 </p>
-                <p className="flex items-start gap-2 text-[#5C554E]">
-                  <MapPin className="w-3.5 h-3.5 text-[#A6823C] shrink-0 mt-0.5" />
-                  {selectedOrder.address}, {selectedOrder.governorate}
-                </p>
+
+                <div className="pt-2 mt-2 border-t border-[#1C1917]/10 space-y-1 text-[#5C554E]">
+                  <p className="font-semibold text-[#1C1917] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#A6823C] shrink-0" />
+                    {selectedOrder.governorate}
+                    {isStructuredAddress(selectedOrder.address) &&
+                    selectedOrder.address.cityArea
+                      ? ` — ${selectedOrder.address.cityArea}`
+                      : ""}
+                  </p>
+                  {isStructuredAddress(selectedOrder.address) ? (
+                    <div className="pl-5 space-y-0.5">
+                      <p>
+                        <span className="text-[#1C1917] font-medium">
+                          Street:
+                        </span>{" "}
+                        {selectedOrder.address.street}
+                      </p>
+                      <p>
+                        <span className="text-[#1C1917] font-medium">
+                          Building:
+                        </span>{" "}
+                        {selectedOrder.address.building}
+                      </p>
+                      {selectedOrder.address.floorApt && (
+                        <p>
+                          <span className="text-[#1C1917] font-medium">
+                            Floor &amp; Apt:
+                          </span>{" "}
+                          {selectedOrder.address.floorApt}
+                        </p>
+                      )}
+                      {selectedOrder.address.landmark && (
+                        <p>
+                          <span className="text-[#1C1917] font-medium">
+                            Landmark:
+                          </span>{" "}
+                          {selectedOrder.address.landmark}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="pl-5">{String(selectedOrder.address || "")}</p>
+                  )}
+                </div>
               </div>
 
               {/* Items */}
@@ -419,6 +616,24 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                 </div>
               </div>
 
+              {selectedOrder.status === "Refunded" && (
+                <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-950 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Order Refunded
+                  </p>
+                  {selectedOrder.refundedAt && (
+                    <p className="text-rose-800">
+                      Refunded at:{" "}
+                      {new Date(selectedOrder.refundedAt).toLocaleString()}
+                    </p>
+                  )}
+                  {selectedOrder.refundReason && (
+                    <p>Reason: {selectedOrder.refundReason}</p>
+                  )}
+                </div>
+              )}
+
               {selectedOrder.isGift && (
                 <div className="rounded-2xl bg-[#EFEAE2] border border-[#C5A059]/40 p-4 text-xs">
                   <p className="font-semibold text-[#1C1917] flex items-center gap-1.5">
@@ -460,6 +675,20 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                     {st}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRefundReason(selectedOrder.refundReason || "");
+                    setRefundModalOrder(selectedOrder);
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-semibold border cursor-pointer ${
+                    selectedOrder.status === "Refunded"
+                      ? "bg-rose-900 text-white border-rose-900"
+                      : "bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100"
+                  }`}
+                >
+                  Mark as Refunded
+                </button>
               </div>
             </div>
           </div>

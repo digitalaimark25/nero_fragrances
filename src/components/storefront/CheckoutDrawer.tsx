@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { formatAddressLine } from "@/lib/address";
 import { GOVERNORATES } from "@/lib/seed-data";
 import { createOrderRecord, validatePromoCode } from "@/lib/store-service";
 import {
@@ -24,6 +25,7 @@ import {
   PaymentMethod,
   PromoCode,
   StoreSettings,
+  StructuredAddress,
 } from "@/types/nero";
 
 interface CheckoutDrawerProps {
@@ -51,7 +53,11 @@ export default function CheckoutDrawer({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [governorate, setGovernorate] = useState<Governorate>("Cairo");
-  const [address, setAddress] = useState("");
+  const [cityArea, setCityArea] = useState("");
+  const [street, setStreet] = useState("");
+  const [building, setBuilding] = useState("");
+  const [floorApt, setFloorApt] = useState("");
+  const [landmark, setLandmark] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
   const [paymentReference, setPaymentReference] = useState("");
   const [isGift, setIsGift] = useState(false);
@@ -141,10 +147,26 @@ export default function CheckoutDrawer({
       setErrorMsg("Please enter a valid email for your order receipt.");
       return;
     }
-    if (!address.trim() || address.trim().length < 6) {
-      setErrorMsg("Please enter your detailed delivery address.");
+    if (!cityArea.trim()) {
+      setErrorMsg("Please enter your City / Area (e.g. Heliopolis, Maadi).");
       return;
     }
+    if (!street.trim()) {
+      setErrorMsg("Please enter your Street Name.");
+      return;
+    }
+    if (!building.trim()) {
+      setErrorMsg("Please enter your Building No.");
+      return;
+    }
+
+    const structuredAddress: StructuredAddress = {
+      cityArea: cityArea.trim(),
+      street: street.trim(),
+      building: building.trim(),
+      ...(floorApt.trim() ? { floorApt: floorApt.trim() } : {}),
+      ...(landmark.trim() ? { landmark: landmark.trim() } : {}),
+    };
 
     setSubmitting(true);
     try {
@@ -157,7 +179,7 @@ export default function CheckoutDrawer({
         phone: cleanPhone,
         email: email.trim(),
         governorate,
-        address: address.trim(),
+        address: structuredAddress,
         items: items.map((item) => ({
           cartItemId: item.cartItemId,
           productId: item.productId,
@@ -323,7 +345,7 @@ export default function CheckoutDrawer({
                   </div>
 
                   <p className="text-xs text-[#5C554E] pt-1">
-                    Delivering to {confirmedOrder.address},{" "}
+                    Delivering to {formatAddressLine(confirmedOrder.address)},{" "}
                     {confirmedOrder.governorate} (1–3 business days).
                   </p>
                 </div>
@@ -512,17 +534,75 @@ export default function CheckoutDrawer({
                     </select>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[#5C554E] mb-1">
+                        City / Area *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={cityArea}
+                        onChange={(e) => setCityArea(e.target.value)}
+                        placeholder="e.g. Heliopolis, Maadi, Fifth Settlement"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#5C554E] mb-1">
+                        Street Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={street}
+                        onChange={(e) => setStreet(e.target.value)}
+                        placeholder="e.g. 14 Brazil St"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[#5C554E] mb-1">
+                        Building No. *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={building}
+                        onChange={(e) => setBuilding(e.target.value)}
+                        placeholder="e.g. Building 24"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#5C554E] mb-1">
+                        Floor &amp; Apartment (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={floorApt}
+                        onChange={(e) => setFloorApt(e.target.value)}
+                        placeholder="e.g. Floor 3, Apt 12"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059]"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-medium text-[#5C554E] mb-1">
-                      Detailed Address (Area, Street, Building/Floor) *
+                      Landmark / Notes (Optional)
                     </label>
-                    <textarea
-                      rows={2}
-                      required
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="e.g. 14 Brazil St, Zamalek, Apt 6"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059] resize-none"
+                    <input
+                      type="text"
+                      value={landmark}
+                      onChange={(e) => setLandmark(e.target.value)}
+                      placeholder="e.g. Next to Citystars"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm text-[#1C1917] focus:outline-none focus:border-[#C5A059]"
                     />
                   </div>
                 </div>

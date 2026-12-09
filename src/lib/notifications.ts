@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { formatAddressLine, isStructuredAddress } from "@/lib/address";
 import { Order } from "@/types/nero";
 
 function escapeHtml(value: string): string {
@@ -33,6 +34,22 @@ export async function sendTelegramOrderAlert(
     })
     .join("\n");
 
+  const addressLines = isStructuredAddress(order.address)
+    ? [
+        `<b>City / Area:</b> ${escapeHtml(order.address.cityArea)}`,
+        `<b>Street:</b> ${escapeHtml(order.address.street)}`,
+        `<b>Building:</b> ${escapeHtml(order.address.building)}`,
+        order.address.floorApt
+          ? `<b>Floor &amp; Apt:</b> ${escapeHtml(order.address.floorApt)}`
+          : null,
+        order.address.landmark
+          ? `<b>Landmark:</b> ${escapeHtml(order.address.landmark)}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : `<b>Address:</b> ${escapeHtml(String(order.address || ""))}`;
+
   const text = [
     `🕯️ <b>NEW NERO FRAGRANCES ORDER</b>`,
     `━━━━━━━━━━━━━━━━━━`,
@@ -41,7 +58,7 @@ export async function sendTelegramOrderAlert(
     `<b>Mobile:</b> <code>${escapeHtml(order.phone)}</code>`,
     `<b>Email:</b> ${escapeHtml(order.email)}`,
     `<b>Governorate:</b> ${escapeHtml(order.governorate)}`,
-    `<b>Address:</b> ${escapeHtml(order.address)}`,
+    addressLines,
     ``,
     `<b>Items:</b>`,
     itemLines,
@@ -231,7 +248,7 @@ export function buildOrderConfirmationHtml(order: Order): string {
                       order.customerName
                     )} • ${escapeHtml(order.phone)}</div>
                     <div style="font-size:14px;color:#57514B;margin-top:4px;line-height:1.5;">
-                      ${escapeHtml(order.address)}, ${escapeHtml(
+                      ${escapeHtml(formatAddressLine(order.address))}, ${escapeHtml(
     order.governorate
   )}, Egypt
                     </div>

@@ -70,7 +70,7 @@ rules_version = '2';
 //   - phone: string (required, immutable, Egyptian mobile ^01[0125][0-9]{8}$)
 //   - email: string (required, immutable, valid email, 5..254 chars)
 //   - governorate: string (required, immutable, enum: 'Cairo' | 'Giza' | 'Alexandria' | 'Delta' | 'Upper Egypt')
-//   - address: string (required, immutable, 6..500 chars)
+//   - address: string (6..400 chars) | map{ cityArea: string(1..120), street: string(1..200), building: string(1..60), floorApt?: string(0..100), landmark?: string(0..200) } (required, immutable)
 //   - items: list<CartItem> (required, immutable, 1..50 items)
 //   - subtotal: number (required, immutable, >= 0, <= 1000000)
 //   - discount: number (required, immutable, >= 0, <= subtotal)
@@ -81,7 +81,9 @@ rules_version = '2';
 //   - paymentReference: string (optional, immutable, 0..120 chars)
 //   - isGift: bool (required, immutable)
 //   - giftNote: string (optional, immutable, 0..500 chars)
-//   - status: string (required, 'New' on create; admin-updatable enum: 'New' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Canceled')
+//   - status: string (required, 'New' on create; admin-updatable enum: 'New' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Canceled' | 'Refunded')
+//   - refundReason: string (optional, admin-updatable, 0..300 chars)
+//   - refundedAt: number (optional, admin-updatable, >= 0 epoch ms)
 //   - createdAt: number (required, immutable, > 0 epoch ms)
 //
 // Collection: promoCodes/{promoId}
@@ -285,6 +287,36 @@ service cloud.firestore {
           isValidList(item.bundleSelections, 10));
     }
 
+    function isValidAddress(address) {
+      return (address is string &&
+          address.size() >= 6 &&
+          address.size() <= 400) ||
+        (address is map &&
+          address.keys().hasAll(['cityArea', 'street', 'building']) &&
+          address.keys().hasOnly([
+            'cityArea', 'street', 'building', 'floorApt', 'landmark'
+          ]) &&
+          address.cityArea is string &&
+          address.cityArea.size() >= 1 &&
+          address.cityArea.size() <= 120 &&
+          address.street is string &&
+          address.street.size() >= 1 &&
+          address.street.size() <= 200 &&
+          address.building is string &&
+          address.building.size() >= 1 &&
+          address.building.size() <= 60 &&
+          (!('floorApt' in address) ||
+            address.floorApt == null ||
+            (address.floorApt is string &&
+              address.floorApt.size() >= 0 &&
+              address.floorApt.size() <= 100)) &&
+          (!('landmark' in address) ||
+            address.landmark == null ||
+            (address.landmark is string &&
+              address.landmark.size() >= 0 &&
+              address.landmark.size() <= 200)));
+    }
+
     function isValidOrder(data, orderId) {
       return hasRequiredFields([
           'id', 'orderNumber', 'customerName', 'phone', 'email',
@@ -296,7 +328,8 @@ service cloud.firestore {
           'id', 'orderNumber', 'customerName', 'phone', 'email',
           'governorate', 'address', 'items', 'subtotal', 'discount',
           'promoCode', 'shippingFee', 'total', 'paymentMethod',
-          'paymentReference', 'isGift', 'giftNote', 'status', 'createdAt'
+          'paymentReference', 'isGift', 'giftNote', 'status',
+          'refundReason', 'refundedAt', 'createdAt'
         ]) &&
         validStringLength('id', 3, 120) &&
         data.id == orderId &&
@@ -305,7 +338,7 @@ service cloud.firestore {
         isValidEgyptPhone(data.phone) &&
         isValidEmail(data.email) &&
         isValidGovernorate(data.governorate) &&
-        validStringLength('address', 6, 500) &&
+        isValidAddress(data.address) &&
         data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
         isValidOrderItem(data.items[0]) &&
         data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000 &&
@@ -319,7 +352,13 @@ service cloud.firestore {
         data.isGift is bool &&
         isValidOptionalString('giftNote', 0, 500) &&
         data.status is string &&
-        data.status in ['New', 'Confirmed', 'Dispatched', 'Delivered', 'Canceled'] &&
+        data.status in [
+          'New', 'Confirmed', 'Dispatched', 'Delivered', 'Canceled', 'Refunded'
+        ] &&
+        isValidOptionalString('refundReason', 0, 300) &&
+        (!('refundedAt' in data) ||
+          data.refundedAt == null ||
+          (data.refundedAt is number && data.refundedAt >= 0)) &&
         data.createdAt is number && data.createdAt > 0;
     }
 
@@ -386,14 +425,18 @@ service cloud.firestore {
     }
 
     // Customer orders (contains PII): public create with strict 'New' status
-    // and schema validation; admin-only read and status-only updates
+    // and schema validation; admin-only read and status/refund updates
     match /orders/{orderId} {
       allow read: if isAdmin();
       allow create: if request.resource.data.status == 'New' &&
+        !('refundReason' in request.resource.data) &&
+        !('refundedAt' in request.resource.data) &&
         isValidOrder(request.resource.data, orderId);
       allow update: if isAdmin() &&
         isValidOrder(request.resource.data, orderId) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'refundReason', 'refundedAt'
+        ]);
       allow delete: if isAdmin();
     }
 

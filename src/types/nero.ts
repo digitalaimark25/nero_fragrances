@@ -18,9 +18,18 @@ export type OrderStatus =
   | "Confirmed"
   | "Dispatched"
   | "Delivered"
-  | "Canceled";
+  | "Canceled"
+  | "Refunded";
 
 export type PaymentMethod = "COD" | "InstaPay" | "Vodafone Cash";
+
+export interface StructuredAddress {
+  cityArea: string;
+  street: string;
+  building: string;
+  floorApt?: string;
+  landmark?: string;
+}
 
 export interface ScentPyramid {
   top: string[];
@@ -84,7 +93,7 @@ export interface Order {
   phone: string;
   email: string;
   governorate: Governorate;
-  address: string;
+  address: StructuredAddress | string;
   items: CartItem[];
   subtotal: number;
   discount: number;
@@ -96,5 +105,7 @@ export interface Order {
   isGift: boolean;
   giftNote?: string;
   status: OrderStatus;
+  refundReason?: string;
+  refundedAt?: number;
   createdAt: number;
 }

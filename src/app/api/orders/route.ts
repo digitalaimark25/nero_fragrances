@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isStructuredAddress } from "@/lib/address";
 import {
   sendResendOrderEmail,
   sendTelegramOrderAlert,
@@ -32,6 +33,24 @@ export async function POST(req: NextRequest) {
     if (!order.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email)) {
       return NextResponse.json(
         { error: "Please enter a valid email address for order confirmation." },
+        { status: 400 }
+      );
+    }
+
+    if (isStructuredAddress(order.address)) {
+      if (
+        !order.address.cityArea?.trim() ||
+        !order.address.street?.trim() ||
+        !order.address.building?.trim()
+      ) {
+        return NextResponse.json(
+          { error: "City/Area, Street, and Building No. are required." },
+          { status: 400 }
+        );
+      }
+    } else if (!order.address || String(order.address).trim().length < 5) {
+      return NextResponse.json(
+        { error: "Delivery address is required." },
         { status: 400 }
       );
     }

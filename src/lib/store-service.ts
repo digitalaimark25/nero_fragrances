@@ -227,19 +227,28 @@ export async function createOrderRecord(order: Order): Promise<void> {
 
 export async function updateOrderStatus(
   orderId: string,
-  status: OrderStatus
+  status: OrderStatus,
+  refundReason?: string
 ): Promise<void> {
+  const refundFields =
+    status === "Refunded"
+      ? {
+          refundedAt: Date.now(),
+          ...(refundReason?.trim() ? { refundReason: refundReason.trim() } : {}),
+        }
+      : {};
+
   const db = getFirestoreDb();
   if (!db) {
     const list = readLocal<Order[]>(LOCAL_KEYS.orders, []);
     writeLocal(
       LOCAL_KEYS.orders,
-      list.map((o) => (o.id === orderId ? { ...o, status } : o))
+      list.map((o) => (o.id === orderId ? { ...o, status, ...refundFields } : o))
     );
     return;
   }
 
-  await updateDoc(doc(db, "orders", orderId), { status });
+  await updateDoc(doc(db, "orders", orderId), { status, ...refundFields });
 }
 
 // ==========================================
