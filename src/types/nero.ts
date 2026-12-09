@@ -49,6 +49,7 @@ export interface Product {
   compareAtPrice?: number;
   imageUrl: string;
   notes: string[];
+  orbitNotes?: string[];
   pyramid: ScentPyramid;
   description: string;
   longevity: string;
@@ -91,7 +92,7 @@ export interface Order {
   orderNumber: string;
   customerName: string;
   phone: string;
-  email: string;
+  email?: string;
   governorate: Governorate;
   address: StructuredAddress | string;
   items: CartItem[];

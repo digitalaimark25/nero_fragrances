@@ -13,6 +13,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     compareAtPrice: 1500,
     imageUrl: "/images/cinnamon-rush.jpg",
     notes: ["Cinnamon", "Caramel", "Vanilla", "Amberwood"],
+    orbitNotes: ["cinnamon", "caramel", "vanilla"],
     pyramid: {
       top: ["Ceylon Cinnamon", "Warm Cardamom", "Italian Bergamot"],
       heart: ["Salted Caramel", "Spiced Honey", "Roasted Praline"],
@@ -39,6 +40,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     compareAtPrice: 1500,
     imageUrl: "/images/inferno.jpg",
     notes: ["Spiced Amber", "Smoky Woods", "Vanilla"],
+    orbitNotes: ["amber", "smoky-woods", "vanilla"],
     pyramid: {
       top: ["Black Pepper", "Red Saffron", "Frankincense"],
       heart: ["Spiced Amber", "Smoked Cedar", "Spanish Labdanum"],
@@ -65,6 +67,7 @@ export const SAMPLE_PRODUCTS: Product[] = [
     compareAtPrice: 1450,
     imageUrl: "/images/coconut-nero.jpg",
     notes: ["Coconut", "Pineapple", "Fresh Ginger"],
+    orbitNotes: ["coconut", "pineapple", "ginger"],
     pyramid: {
       top: ["Fresh Ginger", "Crushed Pineapple", "Coastal Lime"],
       heart: ["Creamy Coconut", "White Tea", "Tiare Blossom"],

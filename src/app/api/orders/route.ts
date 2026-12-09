@@ -30,9 +30,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!order.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email)) {
+    const trimmedEmail = order.email?.trim() || "";
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       return NextResponse.json(
-        { error: "Please enter a valid email address for order confirmation." },
+        { error: "Please enter a valid email address or leave it blank." },
         { status: 400 }
       );
     }
@@ -65,11 +66,17 @@ export async function POST(req: NextRequest) {
     const normalizedOrder: Order = {
       ...order,
       phone: cleanPhone,
+      ...(trimmedEmail ? { email: trimmedEmail } : {}),
     };
 
+    const telegramPromise = sendTelegramOrderAlert(normalizedOrder);
+    const emailPromise = trimmedEmail
+      ? sendResendOrderEmail(normalizedOrder)
+      : Promise.resolve({ sent: false, reason: "No email provided" });
+
     const [telegramResult, emailResult] = await Promise.allSettled([
-      sendTelegramOrderAlert(normalizedOrder),
-      sendResendOrderEmail(normalizedOrder),
+      telegramPromise,
+      emailPromise,
     ]);
 
     return NextResponse.json({

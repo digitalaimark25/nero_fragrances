@@ -143,8 +143,8 @@ export default function CheckoutDrawer({
       );
       return;
     }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrorMsg("Please enter a valid email for your order receipt.");
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMsg("Please enter a valid email address or leave it blank.");
       return;
     }
     if (!cityArea.trim()) {
@@ -177,7 +177,7 @@ export default function CheckoutDrawer({
         orderNumber,
         customerName: customerName.trim(),
         phone: cleanPhone,
-        email: email.trim(),
+        ...(email.trim() ? { email: email.trim() } : {}),
         governorate,
         address: structuredAddress,
         items: items.map((item) => ({
@@ -301,11 +301,16 @@ export default function CheckoutDrawer({
                   Your Extrait is Reserved
                 </h3>
                 <p className="mt-2 text-sm text-[#5C554E] leading-relaxed">
-                  A confirmation email has been sent to{" "}
-                  <span className="font-semibold text-[#1C1917]">
-                    {confirmedOrder.email}
-                  </span>
-                  . A complimentary sample vial is packed inside every box.
+                  {confirmedOrder.email ? (
+                    <>
+                      A confirmation email has been sent to{" "}
+                      <span className="font-semibold text-[#1C1917]">
+                        {confirmedOrder.email}
+                      </span>
+                      .{" "}
+                    </>
+                  ) : null}
+                  A complimentary sample vial is packed inside every box.
                 </p>
 
                 <div className="mt-6 p-5 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 text-left space-y-3">
@@ -500,11 +505,10 @@ export default function CheckoutDrawer({
 
                     <div>
                       <label className="block text-xs font-medium text-[#5C554E] mb-1">
-                        Email (for confirmation) *
+                        Email (Optional — for order updates)
                       </label>
                       <input
                         type="email"
-                        required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"

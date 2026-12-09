@@ -67,3 +67,35 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Luxury Bottle Orbital Stage */
+@keyframes nero-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nero-counter-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.nero-orbit-ring {
+  animation: nero-orbit 28s linear infinite;
+}
+
+.nero-orbit-item {
+  animation: nero-counter-orbit 28s linear infinite;
+}
+
+.nero-orbit-paused .nero-orbit-ring,
+.nero-orbit-paused .nero-orbit-item {
+  animation-play-state: paused;
+}

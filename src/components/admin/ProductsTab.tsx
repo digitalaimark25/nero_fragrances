@@ -9,11 +9,17 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import ScentNoteIcon from "@/components/storefront/ScentNoteIcon";
 import {
   adminDeleteProduct,
   adminSeedSamples,
   adminUpsertProduct,
 } from "@/lib/admin-api";
+import {
+  resolveOrbitNotes,
+  SCENT_NOTES,
+  SCENT_NOTES_BY_ID,
+} from "@/lib/scentNotes";
 import { uploadProductImage } from "@/lib/store-service";
 import { Product, ScentCategory, StockStatus } from "@/types/nero";
 
@@ -45,6 +51,7 @@ function createBlankProduct(): Product {
     compareAtPrice: 1500,
     imageUrl: "/images/cinnamon-rush.jpg",
     notes: ["Amber", "Vanilla", "Musk"],
+    orbitNotes: ["amber", "vanilla", "white-musk"],
     pyramid: {
       top: ["Bergamot", "Pink Pepper"],
       heart: ["Warm Amber", "Spiced Honey"],
@@ -66,6 +73,7 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
   const [topInput, setTopInput] = useState("");
   const [heartInput, setHeartInput] = useState("");
   const [baseInput, setBaseInput] = useState("");
+  const [orbitError, setOrbitError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -77,11 +85,37 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
   };
 
   const openEditor = (product: Product) => {
-    setEditing({ ...product });
+    const initialOrbit =
+      product.orbitNotes && product.orbitNotes.length > 0
+        ? product.orbitNotes
+        : resolveOrbitNotes(undefined, product.notes).map((n) => n.id);
+    setEditing({ ...product, orbitNotes: initialOrbit });
+    setOrbitError(null);
     setNotesInput(product.notes.join(", "));
     setTopInput(product.pyramid.top.join(", "));
     setHeartInput(product.pyramid.heart.join(", "));
     setBaseInput(product.pyramid.base.join(", "));
+  };
+
+  const toggleOrbitNote = (noteId: string) => {
+    if (!editing) return;
+    setOrbitError(null);
+    const current = editing.orbitNotes || [];
+    if (current.includes(noteId)) {
+      setEditing({
+        ...editing,
+        orbitNotes: current.filter((id) => id !== noteId),
+      });
+      return;
+    }
+    if (current.length >= 3) {
+      setOrbitError("You can select up to 3 orbiting notes. Deselect one first.");
+      return;
+    }
+    setEditing({
+      ...editing,
+      orbitNotes: [...current, noteId],
+    });
   };
 
   const handleSeedSamples = async () => {
@@ -121,6 +155,15 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !editing.name.trim()) return;
+
+    const selectedOrbit = editing.orbitNotes || [];
+    if (selectedOrbit.length !== 3) {
+      setOrbitError(
+        `Please select exactly 3 Orbiting Scent Notes (${selectedOrbit.length}/3 selected).`
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const parseList = (raw: string) =>
@@ -138,6 +181,7 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
         ...editing,
         slug: slug || editing.id,
         notes: parseList(notesInput),
+        orbitNotes: selectedOrbit,
         pyramid: {
           top: parseList(topInput),
           heart: parseList(heartInput),
@@ -460,6 +504,91 @@ export default function ProductsTab({ products, onRefresh }: ProductsTabProps) {
                     Featured Bestseller
                   </span>
                 </label>
+              </div>
+
+              {/* Required 3-Note Orbiting Scent Selector */}
+              <div className="rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-[#1C1917]">
+                      Orbiting Scent Notes (Select exactly 3) *
+                    </p>
+                    <p className="text-[11px] text-[#5C554E]">
+                      These 3 illustrated notes orbit around the bottle in the
+                      Product Detail view.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      (editing.orbitNotes?.length || 0) === 3
+                        ? "bg-emerald-100 text-emerald-900"
+                        : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {editing.orbitNotes?.length || 0} / 3 selected
+                  </span>
+                </div>
+
+                {/* Selected 3 preview */}
+                {(editing.orbitNotes?.length || 0) > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {(editing.orbitNotes || []).map((id) => {
+                      const note = SCENT_NOTES_BY_ID[id];
+                      if (!note) return null;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => toggleOrbitNote(id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1C1917] text-[#FAF7F2] text-xs font-semibold cursor-pointer"
+                        >
+                          <ScentNoteIcon
+                            noteId={note.id}
+                            color="#C5A059"
+                            className="w-3.5 h-3.5"
+                          />
+                          {note.name}
+                          <X className="w-3 h-3 opacity-70" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {orbitError && (
+                  <p className="text-xs font-semibold text-red-700">
+                    {orbitError}
+                  </p>
+                )}
+
+                <div className="max-h-44 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 pr-1">
+                  {SCENT_NOTES.map((note) => {
+                    const selected = (editing.orbitNotes || []).includes(
+                      note.id
+                    );
+                    return (
+                      <button
+                        key={note.id}
+                        type="button"
+                        onClick={() => toggleOrbitNote(note.id)}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer ${
+                          selected
+                            ? "bg-[#1C1917] text-[#FAF7F2] border-[#1C1917]"
+                            : "bg-[#FAF7F2] text-[#1C1917] border-[#1C1917]/10 hover:border-[#C5A059]"
+                        }`}
+                      >
+                        <ScentNoteIcon
+                          noteId={note.id}
+                          color={selected ? "#C5A059" : note.accentColor}
+                          className="w-4 h-4 shrink-0"
+                        />
+                        <span className="truncate font-medium">
+                          {note.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>

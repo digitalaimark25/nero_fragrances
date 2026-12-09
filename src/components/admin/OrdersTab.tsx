@@ -85,6 +85,7 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
     setUpdatingId(orderId);
     try {
       await adminUpdateOrderStatus(orderId, status, reason);
+      const targetOrder = orders.find((o) => o.id === orderId);
       if (selectedOrder?.id === orderId) {
         setSelectedOrder({
           ...selectedOrder,
@@ -95,6 +96,17 @@ export default function OrdersTab({ orders, onRefresh }: OrdersTabProps) {
                 ...(reason?.trim() ? { refundReason: reason.trim() } : {}),
               }
             : {}),
+        });
+      }
+      if (status === "Dispatched" && targetOrder?.email?.trim()) {
+        fetch("/api/orders/dispatch-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            order: { ...targetOrder, status: "Dispatched" },
+          }),
+        }).catch(() => {
+          // Non-blocking: email failure should never break status update
         });
       }
       onRefresh?.();
