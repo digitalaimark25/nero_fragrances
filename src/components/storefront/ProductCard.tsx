@@ -24,10 +24,10 @@ export default function ProductCard({
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.45, delay: Math.min(index * 0.08, 0.25) }}
+      viewport={{ once: true, amount: 0.02 }}
+      transition={{ duration: 0.35, delay: Math.min(index * 0.06, 0.18) }}
       className="group flex flex-col bg-[#EFEAE2] rounded-2xl overflow-hidden border border-[#1C1917]/8 hover:border-[#C5A059]/60 transition-all duration-300 shadow-[0_8px_28px_-16px_rgba(28,25,23,0.16)]"
     >
       {/* Portrait Bottle Image */}

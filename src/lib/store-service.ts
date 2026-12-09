@@ -85,14 +85,9 @@ export function subscribeProducts(
   const q = query(collection(db, "products"), orderBy("createdAt", "asc"));
   return onSnapshot(
     q,
-    async (snap) => {
+    (snap) => {
       if (snap.empty) {
-        // Auto-seed sample products if Firestore products collection is empty
-        try {
-          await seedSampleData();
-        } catch {
-          onData(SAMPLE_PRODUCTS);
-        }
+        onData(SAMPLE_PRODUCTS);
         return;
       }
       const list: Product[] = snap.docs.map((d) => ({
