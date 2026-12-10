@@ -23,19 +23,23 @@ export default function ProductOrbitStage({
   scentNotes,
 }: ProductOrbitStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didSwipeRef = useRef(false);
+
   const [stageWidth, setStageWidth] = useState(340);
   const [paused, setPaused] = useState(false);
   const [phase, setPhase] = useState(0);
   const [activeSlide, setActiveSlide] = useState(0);
 
   const gallery = product.galleryImages || [];
+  const totalSlides = 1 + gallery.length;
 
   const orbitNotes = resolveOrbitNoteAssets(
     product.orbitNotes,
     product.notes,
     scentNotes
   );
-  const { cutoutUrl, isExactCutout } = resolveBottleCutoutUrl(
+  const { cutoutUrl } = resolveBottleCutoutUrl(
     product.slug || product.id,
     product.image || product.imageUrl,
     product.hasTransparentBg,
@@ -81,6 +85,31 @@ export default function ProductOrbitStage({
     return () => cancelAnimationFrame(rafId);
   }, [paused]);
 
+  const handleSwipeStart = (clientX: number, clientY: number) => {
+    swipeStartRef.current = { x: clientX, y: clientY };
+    didSwipeRef.current = false;
+  };
+
+  const handleSwipeEnd = (clientX: number, clientY: number) => {
+    if (!swipeStartRef.current || totalSlides <= 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+
+    const dx = clientX - swipeStartRef.current.x;
+    const dy = clientY - swipeStartRef.current.y;
+    swipeStartRef.current = null;
+
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      didSwipeRef.current = true;
+      if (dx < 0) {
+        setActiveSlide((prev) => Math.min(totalSlides - 1, prev + 1));
+      } else {
+        setActiveSlide((prev) => Math.max(0, prev - 1));
+      }
+    }
+  };
+
   const radiusX = stageWidth * 0.31;
   const radiusY = stageWidth * 0.085;
   const staticPhotoUrl = activeSlide > 0 ? gallery[activeSlide - 1] : null;
@@ -91,10 +120,32 @@ export default function ProductOrbitStage({
         ref={stageRef}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          if (touch) handleSwipeStart(touch.clientX, touch.clientY);
+        }}
+        onTouchEnd={(e) => {
+          const touch = e.changedTouches[0];
+          if (touch) handleSwipeEnd(touch.clientX, touch.clientY);
+        }}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse") {
+            handleSwipeStart(e.clientX, e.clientY);
+          }
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType === "mouse") {
+            handleSwipeEnd(e.clientX, e.clientY);
+          }
+        }}
         onClick={() => {
+          if (didSwipeRef.current) {
+            didSwipeRef.current = false;
+            return;
+          }
           if (activeSlide === 0) setPaused((p) => !p);
         }}
-        className="relative w-full h-[360px] md:h-[440px] bg-[#EFEAE2] overflow-hidden select-none cursor-pointer"
+        className="relative w-full h-[360px] md:h-[440px] bg-[#EFEAE2] overflow-hidden select-none cursor-pointer touch-pan-y"
       >
         <AnimatePresence mode="wait">
           {staticPhotoUrl ? (
@@ -106,6 +157,7 @@ export default function ProductOrbitStage({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
+              draggable={false}
               className="absolute inset-0 w-full h-full object-cover object-center"
             />
           ) : (
@@ -117,21 +169,14 @@ export default function ProductOrbitStage({
               transition={{ duration: 0.25 }}
               className="absolute inset-0"
             >
-              {/* LAYER 1 (z-0): Lower-Profile Empty Travertine Pedestal OR Full-Bleed Photo */}
-              {isExactCutout ? (
-                <img
-                  src="/pedestal-backdrop.jpg"
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover object-bottom z-0 pointer-events-none"
-                />
-              ) : (
-                <img
-                  src={cutoutUrl}
-                  alt={`${product.name} — Nero Extrait de Parfum`}
-                  className="absolute inset-0 w-full h-full object-cover object-center z-0 pointer-events-none"
-                />
-              )}
+              {/* LAYER 1 (z-0): Always render Round Travertine Pedestal Studio Backdrop */}
+              <img
+                src="/pedestal-backdrop.jpg"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="absolute inset-0 w-full h-full object-cover object-bottom z-0 pointer-events-none"
+              />
 
               {/* Unified BottleOrbitAssembly: Bottle Cutout + Contact Shadow + Orbiting Notes */}
               <div
@@ -149,7 +194,7 @@ export default function ProductOrbitStage({
                   const y = baseX * SIN_TILT + baseY * COS_TILT;
 
                   const depth = Math.sin(theta); // -1 (far back) -> +1 (front)
-                  const isFront = !isExactCutout || depth >= 0;
+                  const isFront = depth >= 0;
                   const zIndex = isFront ? 30 : 10;
 
                   // Scale: 0.72 in back -> 1.10 in front
@@ -188,6 +233,7 @@ export default function ProductOrbitStage({
                       <img
                         src={note.imageUrl}
                         alt={note.name}
+                        draggable={false}
                         style={{
                           filter: studioFilter,
                           transform: `rotate(${swayDeg.toFixed(2)}deg)`,
@@ -199,26 +245,23 @@ export default function ProductOrbitStage({
                 })}
 
                 {/* LAYER 3 (z-20): Bottle Cutout Anchored at 32.5% Pedestal Surface + Contact Shadow */}
-                {isExactCutout && (
-                  <>
-                    <div
-                      aria-hidden="true"
-                      className="absolute bottom-[32%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
-                    />
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute bottom-[32.5%] left-1/2 -translate-x-1/2 z-20 h-[67%] w-full flex items-end justify-center pointer-events-none"
-                    >
-                      <img
-                        src={cutoutUrl}
-                        alt={`${product.name} — Nero Extrait de Parfum`}
-                        className="h-full w-auto max-w-[58%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
-                      />
-                    </motion.div>
-                  </>
-                )}
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-[32%] left-1/2 -translate-x-1/2 z-[15] w-[36%] h-2.5 bg-[#1C1917]/30 blur-md rounded-full pointer-events-none"
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute bottom-[32.5%] left-1/2 -translate-x-1/2 z-20 h-[67%] w-full flex items-end justify-center pointer-events-none"
+                >
+                  <img
+                    src={cutoutUrl}
+                    alt={`${product.name} — Nero Extrait de Parfum`}
+                    draggable={false}
+                    className="h-full w-auto max-w-[58%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
+                  />
+                </motion.div>
               </div>
             </motion.div>
           )}
