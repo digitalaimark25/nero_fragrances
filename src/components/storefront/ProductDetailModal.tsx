@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -23,6 +24,8 @@ import {
   Product,
   ScentNoteItem,
 } from "@/types/nero";
+
+const emptySubscribe = () => () => {};
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -54,18 +57,26 @@ export default function ProductDetailModal({
   onAddToCart,
   onBuyNow,
 }: ProductDetailModalProps) {
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [selectedNoteKey, setSelectedNoteKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!product) return;
-    const prevOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
     };
   }, [product]);
 
-  if (!product) return null;
+  if (!mounted || !product) return null;
 
   const activePrice = product.price;
   const isSoldOut = product.stockStatus === "Sold Out";
@@ -103,13 +114,13 @@ export default function ProductDetailModal({
     },
   ];
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[100] bg-[#FAF7F2] md:bg-[#1C1917]/55 md:backdrop-blur-xs flex items-end md:items-center justify-center md:p-4 overflow-hidden"
+        className="fixed inset-0 z-[9999] bg-[#1C1917]/60 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4"
         onClick={onClose}
       >
         <motion.div
@@ -121,20 +132,20 @@ export default function ProductDetailModal({
           role="dialog"
           aria-modal="true"
           aria-label={product.name}
-          className="relative w-full h-full min-h-screen md:min-h-0 md:h-auto md:max-w-3xl md:max-h-[90vh] bg-[#FAF7F2] rounded-none md:rounded-3xl overflow-hidden shadow-2xl border-0 md:border md:border-[#1C1917]/12 flex flex-col"
+          className="relative w-full h-full md:h-auto md:max-h-[90vh] md:max-w-2xl bg-[#FAF7F2] md:rounded-3xl flex flex-col overflow-hidden shadow-2xl border-0 md:border md:border-[#1C1917]/12"
         >
           {/* Always-Visible Floating Close Button with iOS Safe Area */}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close product details"
-            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-50 w-10 h-10 rounded-full bg-[#FAF7F2]/90 backdrop-blur-md shadow-md border border-[#1C1917]/10 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
+            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-50 w-10 h-10 rounded-full bg-[#FAF7F2]/95 shadow-md border border-[#1C1917]/15 flex items-center justify-center text-[#1C1917] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
 
           {/* Smoothly Scrollable Middle Content */}
-          <div className="flex-1 overflow-y-auto overscroll-contain">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]">
             <div className="grid grid-cols-1 md:grid-cols-12">
               {/* Left 3D Wrap-Around Orbiting Ingredients Stage + Gallery Strip */}
               <div className="md:col-span-5">
@@ -372,7 +383,7 @@ export default function ProductDetailModal({
           </div>
 
           {/* Pinned Bottom Mobile Action Bar */}
-          <div className="sm:hidden shrink-0 relative z-30 border-t border-[#1C1917]/10 bg-[#FAF7F2] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-2.5">
+          <div className="sm:hidden shrink-0 bg-[#FAF7F2] border-t border-[#1C1917]/10 px-4 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2.5">
             <div>
               <p className="text-[10px] uppercase tracking-[0.14em] text-[#5C554E]">
                 60ML •{" "}
@@ -412,6 +423,7 @@ export default function ProductDetailModal({
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
