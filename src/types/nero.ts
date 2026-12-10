@@ -144,3 +144,24 @@ export interface Order {
   refundedAt?: number;
   createdAt: number;
 }
+
+export interface DailyAnalytics {
+  date: string; // YYYY-MM-DD (Africa/Cairo)
+  pageViews: number;
+  visitorIds: string[];
+}
+
+export interface ActiveCartItem {
+  productId: string;
+  name: string;
+  price: number;
+  qty: number;
+}
+
+export interface ActiveCartRecord {
+  visitorId: string;
+  items: ActiveCartItem[];
+  itemCount: number;
+  totalValue: number;
+  updatedAt: number;
+}

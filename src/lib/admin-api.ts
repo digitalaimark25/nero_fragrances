@@ -11,6 +11,8 @@ import {
   upsertScentNote as upsertLocalScentNote,
 } from "@/lib/store-service";
 import {
+  ActiveCartRecord,
+  DailyAnalytics,
   Order,
   OrderStatus,
   Product,
@@ -26,6 +28,8 @@ export interface AdminStorePayload {
   settings: StoreSettings;
   promoCodes: PromoCode[];
   scentNotes: ScentNoteItem[];
+  dailyAnalytics: DailyAnalytics[];
+  activeCarts: ActiveCartRecord[];
 }
 
 async function postAdminAction<T = { ok: boolean }>(

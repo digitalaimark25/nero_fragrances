@@ -14,6 +14,10 @@ import ProductDetailModal from "@/components/storefront/ProductDetailModal";
 import ReviewsSection from "@/components/storefront/ReviewsSection";
 import ScentFinderModal from "@/components/storefront/ScentFinderModal";
 import WhatsAppConcierge from "@/components/storefront/WhatsAppConcierge";
+import {
+  syncActiveCartToAnalytics,
+  trackStorefrontVisit,
+} from "@/lib/analytics-client";
 import { SCENT_NOTES_LIBRARY } from "@/lib/scentNotesData";
 import { DEFAULT_SETTINGS, SAMPLE_PRODUCTS } from "@/lib/seed-data";
 import {
@@ -59,12 +63,13 @@ export default function StorefrontPage() {
   );
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
   const [addedBanner, setAddedBanner] = useState<string | null>(null);
 
-  // Hydrate cart from localStorage after mount to prevent SSR hydration mismatch
+  // Hydrate cart from localStorage after mount & record anonymous storefront visit
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -72,11 +77,17 @@ export default function StorefrontPage() {
       try {
         const saved = window.localStorage.getItem(CART_STORAGE_KEY);
         if (saved) {
-          setCart(JSON.parse(saved) as CartItem[]);
+          const parsed = JSON.parse(saved) as CartItem[];
+          if (Array.isArray(parsed)) {
+            setCart(parsed);
+          }
         }
       } catch {
         // Ignore invalid localStorage
+      } finally {
+        setCartHydrated(true);
       }
+      trackStorefrontVisit();
     });
     return () => {
       active = false;
@@ -84,12 +95,14 @@ export default function StorefrontPage() {
   }, []);
 
   useEffect(() => {
+    if (!cartHydrated) return;
     try {
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
     } catch {
       // Ignore storage quota errors
     }
-  }, [cart]);
+    syncActiveCartToAnalytics(cart);
+  }, [cart, cartHydrated]);
 
   // Lock background page scroll while a modal or checkout drawer is open
   useEffect(() => {

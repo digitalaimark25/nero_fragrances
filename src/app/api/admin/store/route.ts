@@ -8,6 +8,8 @@ import {
   SAMPLE_PRODUCTS,
 } from "@/lib/seed-data";
 import {
+  ActiveCartRecord,
+  DailyAnalytics,
   Order,
   OrderStatus,
   Product,
@@ -34,14 +36,23 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [ordersSnap, productsSnap, settingsSnap, promosSnap, notesSnap] =
-      await Promise.all([
-        db.collection("orders").orderBy("createdAt", "desc").get(),
-        db.collection("products").orderBy("createdAt", "asc").get(),
-        db.collection("settings").doc("storefront").get(),
-        db.collection("promoCodes").get(),
-        db.collection("scentNotes").get(),
-      ]);
+    const [
+      ordersSnap,
+      productsSnap,
+      settingsSnap,
+      promosSnap,
+      notesSnap,
+      dailySnap,
+      cartsSnap,
+    ] = await Promise.all([
+      db.collection("orders").orderBy("createdAt", "desc").get(),
+      db.collection("products").orderBy("createdAt", "asc").get(),
+      db.collection("settings").doc("storefront").get(),
+      db.collection("promoCodes").get(),
+      db.collection("scentNotes").get(),
+      db.collection("analytics_daily").orderBy("date", "desc").limit(14).get(),
+      db.collection("active_carts").get(),
+    ]);
 
     const orders: Order[] = ordersSnap.docs.map((d) => ({
       ...(d.data() as Order),
@@ -84,6 +95,38 @@ export async function GET(req: NextRequest) {
       }));
     }
 
+    const dailyAnalytics: DailyAnalytics[] = dailySnap.docs.map((d) => {
+      const data = d.data() as Partial<DailyAnalytics>;
+      return {
+        date: data.date || d.id,
+        pageViews: Number(data.pageViews) || 0,
+        visitorIds: Array.isArray(data.visitorIds) ? data.visitorIds : [],
+      };
+    });
+
+    const activeCarts: ActiveCartRecord[] = cartsSnap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const rawTs = data.updatedAt as
+        | { toMillis?: () => number }
+        | number
+        | undefined;
+      const updatedAt =
+        typeof rawTs === "number"
+          ? rawTs
+          : typeof rawTs?.toMillis === "function"
+          ? rawTs.toMillis()
+          : Date.now();
+      return {
+        visitorId: d.id,
+        items: Array.isArray(data.items)
+          ? (data.items as ActiveCartRecord["items"])
+          : [],
+        itemCount: Number(data.itemCount) || 0,
+        totalValue: Number(data.totalValue) || 0,
+        updatedAt,
+      };
+    });
+
     return NextResponse.json({
       configured: true,
       orders,
@@ -91,6 +134,8 @@ export async function GET(req: NextRequest) {
       settings,
       promoCodes,
       scentNotes,
+      dailyAnalytics,
+      activeCarts,
     });
   } catch (err) {
     console.error("Admin Firestore GET error:", err);

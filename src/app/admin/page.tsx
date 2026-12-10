@@ -7,6 +7,7 @@ import {
   BarChart3,
   Database,
   Droplets,
+  LineChart,
   Lock,
   LogOut,
   Package,
@@ -14,12 +15,14 @@ import {
   Settings,
   ShoppingBag,
 } from "lucide-react";
+import AnalyticsTab from "@/components/admin/AnalyticsTab";
 import OrdersTab from "@/components/admin/OrdersTab";
 import ProductsTab from "@/components/admin/ProductsTab";
 import ReportsTab from "@/components/admin/ReportsTab";
 import ScentNotesTab from "@/components/admin/ScentNotesTab";
 import SettingsTab from "@/components/admin/SettingsTab";
 import { fetchAdminStore } from "@/lib/admin-api";
+import { readLocalAnalytics } from "@/lib/analytics-client";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { SCENT_NOTES_LIBRARY } from "@/lib/scentNotesData";
 import {
@@ -36,6 +39,8 @@ import {
   subscribeSettings,
 } from "@/lib/store-service";
 import {
+  ActiveCartRecord,
+  DailyAnalytics,
   Order,
   Product,
   PromoCode,
@@ -43,7 +48,13 @@ import {
   StoreSettings,
 } from "@/types/nero";
 
-type AdminTab = "orders" | "products" | "notes" | "reports" | "settings";
+type AdminTab =
+  | "orders"
+  | "products"
+  | "notes"
+  | "analytics"
+  | "reports"
+  | "settings";
 
 export default function AdminDashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -61,12 +72,19 @@ export default function AdminDashboardPage() {
     useState<PromoCode[]>(DEFAULT_PROMO_CODES);
   const [scentNotes, setScentNotes] =
     useState<ScentNoteItem[]>(SCENT_NOTES_LIBRARY);
+  const [dailyAnalytics, setDailyAnalytics] = useState<DailyAnalytics[]>([]);
+  const [activeCarts, setActiveCarts] = useState<ActiveCartRecord[]>([]);
   const [backendMode, setBackendMode] = useState<"firebase" | "demo">("demo");
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadAdminData = useCallback(async () => {
-    if (!isFirebaseConfigured()) return;
+    if (!isFirebaseConfigured()) {
+      const local = readLocalAnalytics();
+      setDailyAnalytics(local.dailyAnalytics);
+      setActiveCarts(local.activeCarts);
+      return;
+    }
     setRefreshing(true);
     try {
       const data = await fetchAdminStore();
@@ -75,6 +93,8 @@ export default function AdminDashboardPage() {
       setSettings(data.settings);
       setPromoCodes(data.promoCodes);
       if (data.scentNotes) setScentNotes(data.scentNotes);
+      if (data.dailyAnalytics) setDailyAnalytics(data.dailyAnalytics);
+      if (data.activeCarts) setActiveCarts(data.activeCarts);
       setFirestoreError(null);
     } catch (err) {
       setFirestoreError(
@@ -108,6 +128,12 @@ export default function AdminDashboardPage() {
       }, 15000);
       return () => clearInterval(poll);
     }
+
+    void Promise.resolve().then(() => {
+      const local = readLocalAnalytics();
+      setDailyAnalytics(local.dailyAnalytics);
+      setActiveCarts(local.activeCarts);
+    });
 
     const u1 = subscribeOrders(setOrders);
     const u2 = subscribeProducts(setProducts);
@@ -307,6 +333,11 @@ export default function AdminDashboardPage() {
               icon: Droplets,
             },
             {
+              id: "analytics" as AdminTab,
+              label: "Analytics",
+              icon: LineChart,
+            },
+            {
               id: "reports" as AdminTab,
               label: "Reports",
               icon: BarChart3,
@@ -371,6 +402,13 @@ export default function AdminDashboardPage() {
             onNoteDeleted={(noteId) =>
               setScentNotes((prev) => prev.filter((item) => item.id !== noteId))
             }
+          />
+        )}
+        {activeTab === "analytics" && (
+          <AnalyticsTab
+            dailyAnalytics={dailyAnalytics}
+            activeCarts={activeCarts}
+            orders={orders}
           />
         )}
         {activeTab === "reports" && <ReportsTab orders={orders} />}
