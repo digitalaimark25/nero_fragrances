@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -56,6 +56,15 @@ export default function ProductDetailModal({
 }: ProductDetailModalProps) {
   const [selectedNoteKey, setSelectedNoteKey] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!product) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [product]);
+
   if (!product) return null;
 
   const activePrice = product.price;
@@ -100,7 +109,7 @@ export default function ProductDetailModal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[100] bg-[#1C1917]/55 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4"
+        className="fixed inset-0 z-[100] bg-[#FAF7F2] md:bg-[#1C1917]/55 md:backdrop-blur-xs flex items-end md:items-center justify-center md:p-4 overflow-hidden"
         onClick={onClose}
       >
         <motion.div
@@ -112,7 +121,7 @@ export default function ProductDetailModal({
           role="dialog"
           aria-modal="true"
           aria-label={product.name}
-          className="relative w-full md:max-w-3xl h-[100dvh] max-h-[100dvh] md:h-auto md:max-h-[90vh] bg-[#FAF7F2] rounded-none md:rounded-3xl overflow-hidden shadow-2xl border-0 md:border md:border-[#1C1917]/12 flex flex-col"
+          className="relative w-full h-full min-h-screen md:min-h-0 md:h-auto md:max-w-3xl md:max-h-[90vh] bg-[#FAF7F2] rounded-none md:rounded-3xl overflow-hidden shadow-2xl border-0 md:border md:border-[#1C1917]/12 flex flex-col"
         >
           {/* Always-Visible Floating Close Button with iOS Safe Area */}
           <button

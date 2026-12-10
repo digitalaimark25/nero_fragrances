@@ -253,13 +253,13 @@ export default function ProductOrbitStage({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute bottom-[32.5%] left-1/2 -translate-x-1/2 z-20 h-[67%] w-full flex items-end justify-center pointer-events-none"
+                  className="absolute bottom-[32.5%] left-1/2 -translate-x-1/2 z-20 h-[60%] w-full flex items-end justify-center pointer-events-none"
                 >
                   <img
                     src={cutoutUrl}
                     alt={`${product.name} — Nero Extrait de Parfum`}
                     draggable={false}
-                    className="h-full w-auto max-w-[58%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
+                    className="h-full w-auto max-w-[56%] object-contain object-bottom drop-shadow-[0_18px_24px_rgba(28,25,23,0.22)]"
                   />
                 </motion.div>
               </div>
