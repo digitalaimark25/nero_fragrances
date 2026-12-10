@@ -1,4 +1,10 @@
-import { Governorate, Product, PromoCode, StoreSettings } from "@/types/nero";
+import {
+  Governorate,
+  PerkItem,
+  Product,
+  PromoCode,
+  StoreSettings,
+} from "@/types/nero";
 
 export const SAMPLE_PRODUCTS: Product[] = [
   {
@@ -10,7 +16,6 @@ export const SAMPLE_PRODUCTS: Product[] = [
     category: "Warm & Spicy",
     gender: "for-him",
     price: 1250,
-    price100ml: 1950,
     compareAtPrice: 1500,
     image: "/images/cinnamon-rush.jpg",
     cutoutImage: "/images/cinnamon-rush-cutout.png",
@@ -41,7 +46,6 @@ export const SAMPLE_PRODUCTS: Product[] = [
     category: "Woody & Oud",
     gender: "for-him",
     price: 1250,
-    price100ml: 1950,
     compareAtPrice: 1500,
     image: "/images/inferno.jpg",
     cutoutImage: "/images/inferno-cutout.png",
@@ -72,7 +76,6 @@ export const SAMPLE_PRODUCTS: Product[] = [
     category: "Fresh & Tropical",
     gender: "for-her",
     price: 1200,
-    price100ml: 1850,
     compareAtPrice: 1450,
     image: "/images/coconut-nero.jpg",
     cutoutImage: "/images/coconut-nero-cutout.png",
@@ -112,12 +115,31 @@ export const GOVERNORATES: Governorate[] = [
   "Upper Egypt",
 ];
 
+export const DEFAULT_PERKS_BANNER: PerkItem[] = [
+  {
+    id: "perk-1",
+    icon: "gift",
+    text: "Free 5 ml tester included",
+  },
+  {
+    id: "perk-2",
+    icon: "truck",
+    text: "Free delivery all over Egypt",
+  },
+  {
+    id: "perk-3",
+    icon: "refresh",
+    text: "Try it for 3 days, exchange if it’s not for you",
+  },
+];
+
 export const DEFAULT_SETTINGS: StoreSettings = {
   marqueeText:
     "✦ FAST SHIPPING ACROSS EGYPT • CASH ON DELIVERY • FREE SAMPLE WITH EVERY BOTTLE ✦",
   shippingRates: DEFAULT_SHIPPING_RATES,
   instapayHandle: "nerofragrances@instapay",
   vodafoneCashNumber: "0100 000 0000",
+  perksBanner: DEFAULT_PERKS_BANNER,
 };
 
 export const DEFAULT_PROMO_CODES: PromoCode[] = [

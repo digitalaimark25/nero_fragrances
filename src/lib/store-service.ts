@@ -11,6 +11,7 @@ import {
   where,
 } from "firebase/firestore";
 import { getFirestoreDb, isFirebaseConfigured } from "@/lib/firebase";
+import { SCENT_NOTES_LIBRARY } from "@/lib/scentNotesData";
 import {
   DEFAULT_PROMO_CODES,
   DEFAULT_SETTINGS,
@@ -21,6 +22,7 @@ import {
   OrderStatus,
   Product,
   PromoCode,
+  ScentNoteItem,
   StoreSettings,
 } from "@/types/nero";
 
@@ -29,6 +31,7 @@ const LOCAL_KEYS = {
   orders: "nero_demo_orders_v1",
   settings: "nero_demo_settings_v1",
   promos: "nero_demo_promos_v1",
+  scentNotes: "nero_demo_scent_notes_v1",
 };
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -415,6 +418,86 @@ export async function validatePromoCode(
 }
 
 // ==========================================
+// SCENT NOTES LIBRARY
+// ==========================================
+export function subscribeScentNotes(
+  onData: (notes: ScentNoteItem[]) => void
+): () => void {
+  const db = getFirestoreDb();
+  if (!db) {
+    onData(readLocal<ScentNoteItem[]>(LOCAL_KEYS.scentNotes, SCENT_NOTES_LIBRARY));
+    const handler = () => {
+      onData(
+        readLocal<ScentNoteItem[]>(LOCAL_KEYS.scentNotes, SCENT_NOTES_LIBRARY)
+      );
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("nero-local-sync", handler);
+      window.addEventListener("storage", handler);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("nero-local-sync", handler);
+        window.removeEventListener("storage", handler);
+      }
+    };
+  }
+
+  return onSnapshot(
+    collection(db, "scentNotes"),
+    (snap) => {
+      if (snap.empty) {
+        onData(SCENT_NOTES_LIBRARY);
+        return;
+      }
+      onData(
+        snap.docs.map((d) => ({ ...(d.data() as ScentNoteItem), id: d.id }))
+      );
+    },
+    () => {
+      onData(SCENT_NOTES_LIBRARY);
+    }
+  );
+}
+
+export async function upsertScentNote(note: ScentNoteItem): Promise<void> {
+  const cleanNote = stripUndefined(note);
+  const db = getFirestoreDb();
+  if (!db) {
+    const list = readLocal<ScentNoteItem[]>(
+      LOCAL_KEYS.scentNotes,
+      SCENT_NOTES_LIBRARY
+    );
+    const idx = list.findIndex((n) => n.id === cleanNote.id);
+    const next =
+      idx >= 0
+        ? list.map((n) => (n.id === cleanNote.id ? cleanNote : n))
+        : [...list, cleanNote];
+    writeLocal(LOCAL_KEYS.scentNotes, next);
+    return;
+  }
+
+  await setDoc(doc(db, "scentNotes", cleanNote.id), cleanNote, { merge: true });
+}
+
+export async function deleteScentNote(id: string): Promise<void> {
+  const db = getFirestoreDb();
+  if (!db) {
+    const list = readLocal<ScentNoteItem[]>(
+      LOCAL_KEYS.scentNotes,
+      SCENT_NOTES_LIBRARY
+    );
+    writeLocal(
+      LOCAL_KEYS.scentNotes,
+      list.filter((n) => n.id !== id)
+    );
+    return;
+  }
+
+  await deleteDoc(doc(db, "scentNotes", id));
+}
+
+// ==========================================
 // SEEDING (1-CLICK OR AUTO-SEED)
 // ==========================================
 export async function seedSampleData(): Promise<{ seededCount: number }> {
@@ -423,6 +506,7 @@ export async function seedSampleData(): Promise<{ seededCount: number }> {
     writeLocal(LOCAL_KEYS.products, SAMPLE_PRODUCTS);
     writeLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS);
     writeLocal(LOCAL_KEYS.promos, DEFAULT_PROMO_CODES);
+    writeLocal(LOCAL_KEYS.scentNotes, SCENT_NOTES_LIBRARY);
     return { seededCount: SAMPLE_PRODUCTS.length };
   }
 
@@ -433,6 +517,9 @@ export async function seedSampleData(): Promise<{ seededCount: number }> {
     setDoc(doc(db, "settings", "storefront"), DEFAULT_SETTINGS, { merge: true }),
     ...DEFAULT_PROMO_CODES.map((c) =>
       setDoc(doc(db, "promoCodes", c.id), c, { merge: true })
+    ),
+    ...SCENT_NOTES_LIBRARY.map((n) =>
+      setDoc(doc(db, "scentNotes", n.id), n, { merge: true })
     ),
   ]);
 

@@ -75,9 +75,20 @@ export default function ProductCard({
               {product.name}
             </h3>
             <span className="text-[11px] font-medium text-[#5C554E] whitespace-nowrap">
-              50 ml
+              60 ml
             </span>
           </div>
+
+          {product.inspiredBy && (
+            <div className="mt-1.5">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/10 text-[10px] tracking-wide text-[#5C554E]">
+                Inspired by{" "}
+                <strong className="font-semibold text-[#1C1917]">
+                  {product.inspiredBy}
+                </strong>
+              </span>
+            </div>
+          )}
 
           {/* Scent Note Pills */}
           <div className="mt-2.5 flex flex-wrap gap-1.5">

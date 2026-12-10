@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { getAdminFirestore } from "@/lib/firebase-admin";
+import { SCENT_NOTES_LIBRARY } from "@/lib/scentNotesData";
 import {
   DEFAULT_PROMO_CODES,
   DEFAULT_SETTINGS,
@@ -11,6 +12,7 @@ import {
   OrderStatus,
   Product,
   PromoCode,
+  ScentNoteItem,
   StoreSettings,
 } from "@/types/nero";
 
@@ -32,12 +34,13 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [ordersSnap, productsSnap, settingsSnap, promosSnap] =
+    const [ordersSnap, productsSnap, settingsSnap, promosSnap, notesSnap] =
       await Promise.all([
         db.collection("orders").orderBy("createdAt", "desc").get(),
         db.collection("products").orderBy("createdAt", "asc").get(),
         db.collection("settings").doc("storefront").get(),
         db.collection("promoCodes").get(),
+        db.collection("scentNotes").get(),
       ]);
 
     const orders: Order[] = ordersSnap.docs.map((d) => ({
@@ -66,12 +69,28 @@ export async function GET(req: NextRequest) {
           id: d.id,
         }));
 
+    let scentNotes: ScentNoteItem[];
+    if (notesSnap.empty) {
+      await Promise.all(
+        SCENT_NOTES_LIBRARY.map((n) =>
+          db.collection("scentNotes").doc(n.id).set(n, { merge: true })
+        )
+      );
+      scentNotes = SCENT_NOTES_LIBRARY;
+    } else {
+      scentNotes = notesSnap.docs.map((d) => ({
+        ...(d.data() as ScentNoteItem),
+        id: d.id,
+      }));
+    }
+
     return NextResponse.json({
       configured: true,
       orders,
       products,
       settings,
       promoCodes,
+      scentNotes,
     });
   } catch (err) {
     console.error("Admin Firestore GET error:", err);
@@ -99,7 +118,9 @@ type AdminActionBody =
     }
   | { action: "updateSettings"; settings: StoreSettings }
   | { action: "upsertPromo"; promo: PromoCode }
-  | { action: "deletePromo"; promoId: string };
+  | { action: "deletePromo"; promoId: string }
+  | { action: "upsertScentNote"; note: ScentNoteItem }
+  | { action: "deleteScentNote"; noteId: string };
 
 export async function POST(req: NextRequest) {
   if (!isAdminAuthenticated(req)) {
@@ -132,6 +153,9 @@ export async function POST(req: NextRequest) {
             .set(DEFAULT_SETTINGS, { merge: true }),
           ...DEFAULT_PROMO_CODES.map((c) =>
             db.collection("promoCodes").doc(c.id).set(c, { merge: true })
+          ),
+          ...SCENT_NOTES_LIBRARY.map((n) =>
+            db.collection("scentNotes").doc(n.id).set(n, { merge: true })
           ),
         ]);
         return NextResponse.json({
@@ -192,6 +216,22 @@ export async function POST(req: NextRequest) {
 
       case "deletePromo": {
         await db.collection("promoCodes").doc(body.promoId).delete();
+        return NextResponse.json({ ok: true });
+      }
+
+      case "upsertScentNote": {
+        const cleanNote = Object.fromEntries(
+          Object.entries(body.note).filter(([, v]) => v !== undefined)
+        );
+        await db
+          .collection("scentNotes")
+          .doc(body.note.id)
+          .set(cleanNote, { merge: true });
+        return NextResponse.json({ ok: true });
+      }
+
+      case "deleteScentNote": {
+        await db.collection("scentNotes").doc(body.noteId).delete();
         return NextResponse.json({ ok: true });
       }
 

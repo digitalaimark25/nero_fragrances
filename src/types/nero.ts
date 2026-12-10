@@ -39,6 +39,30 @@ export interface ScentPyramid {
   base: string[];
 }
 
+export interface PyramidIngredient {
+  noteId: string;
+  name: string;
+  imageUrl: string;
+  tier: "top" | "heart" | "base";
+}
+
+export interface ScentNoteItem {
+  id: string;
+  name: string;
+  imageUrl: string;
+  subtitle?: string;
+  category?: string;
+  accentColor?: string;
+}
+
+export type PerkIcon = "gift" | "truck" | "refresh" | "sparkles";
+
+export interface PerkItem {
+  id: string;
+  icon: PerkIcon;
+  text: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -47,16 +71,19 @@ export interface Product {
   concentration: string;
   category: ScentCategory;
   gender?: FragranceGender;
-  price: number; // Default 50ml price in EGP
-  price100ml: number;
+  inspiredBy?: string;
+  price: number; // 60ml signature bottle price in EGP
+  price100ml?: number; // Legacy optional field for backward compatibility
   compareAtPrice?: number;
   image?: string;
   cutoutImage?: string;
   imageUrl: string;
+  galleryImages?: string[];
   hasTransparentBg?: boolean;
   notes: string[];
   orbitNotes?: string[];
   pyramid: ScentPyramid;
+  pyramidIngredients?: PyramidIngredient[];
   description: string;
   longevity: string;
   rating: number;
@@ -70,7 +97,7 @@ export interface CartItem {
   cartItemId: string;
   productId: string;
   name: string;
-  size: "50ml" | "100ml" | "3×5ml Discovery Set";
+  size: "60ml" | "3×5ml Discovery Set";
   unitPrice: number;
   quantity: number;
   imageUrl: string;
@@ -82,6 +109,7 @@ export interface StoreSettings {
   shippingRates: Record<Governorate, number>;
   instapayHandle: string;
   vodafoneCashNumber: string;
+  perksBanner?: PerkItem[];
 }
 
 export interface PromoCode {

@@ -2,17 +2,20 @@ import { isFirebaseConfigured } from "@/lib/firebase";
 import {
   deleteProduct as deleteLocalProduct,
   deletePromoCode as deleteLocalPromoCode,
+  deleteScentNote as deleteLocalScentNote,
   seedSampleData as seedLocalSampleData,
   updateOrderStatus as updateLocalOrderStatus,
   updateStoreSettings as updateLocalStoreSettings,
   upsertProduct as upsertLocalProduct,
   upsertPromoCode as upsertLocalPromoCode,
+  upsertScentNote as upsertLocalScentNote,
 } from "@/lib/store-service";
 import {
   Order,
   OrderStatus,
   Product,
   PromoCode,
+  ScentNoteItem,
   StoreSettings,
 } from "@/types/nero";
 
@@ -22,6 +25,7 @@ export interface AdminStorePayload {
   products: Product[];
   settings: StoreSettings;
   promoCodes: PromoCode[];
+  scentNotes: ScentNoteItem[];
 }
 
 async function postAdminAction<T = { ok: boolean }>(
@@ -114,4 +118,22 @@ export async function adminDeletePromo(promoId: string): Promise<void> {
     return;
   }
   await postAdminAction({ action: "deletePromo", promoId });
+}
+
+export async function adminUpsertScentNote(
+  note: ScentNoteItem
+): Promise<void> {
+  if (!isFirebaseConfigured()) {
+    await upsertLocalScentNote(note);
+    return;
+  }
+  await postAdminAction({ action: "upsertScentNote", note });
+}
+
+export async function adminDeleteScentNote(noteId: string): Promise<void> {
+  if (!isFirebaseConfigured()) {
+    await deleteLocalScentNote(noteId);
+    return;
+  }
+  await postAdminAction({ action: "deleteScentNote", noteId });
 }

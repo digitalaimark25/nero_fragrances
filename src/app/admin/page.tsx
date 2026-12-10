@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   BarChart3,
   Database,
+  Droplets,
   Lock,
   LogOut,
   Package,
@@ -16,9 +17,11 @@ import {
 import OrdersTab from "@/components/admin/OrdersTab";
 import ProductsTab from "@/components/admin/ProductsTab";
 import ReportsTab from "@/components/admin/ReportsTab";
+import ScentNotesTab from "@/components/admin/ScentNotesTab";
 import SettingsTab from "@/components/admin/SettingsTab";
 import { fetchAdminStore } from "@/lib/admin-api";
 import { isFirebaseConfigured } from "@/lib/firebase";
+import { SCENT_NOTES_LIBRARY } from "@/lib/scentNotesData";
 import {
   DEFAULT_PROMO_CODES,
   DEFAULT_SETTINGS,
@@ -29,11 +32,18 @@ import {
   subscribeOrders,
   subscribeProducts,
   subscribePromoCodes,
+  subscribeScentNotes,
   subscribeSettings,
 } from "@/lib/store-service";
-import { Order, Product, PromoCode, StoreSettings } from "@/types/nero";
+import {
+  Order,
+  Product,
+  PromoCode,
+  ScentNoteItem,
+  StoreSettings,
+} from "@/types/nero";
 
-type AdminTab = "orders" | "products" | "reports" | "settings";
+type AdminTab = "orders" | "products" | "notes" | "reports" | "settings";
 
 export default function AdminDashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -49,6 +59,8 @@ export default function AdminDashboardPage() {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [promoCodes, setPromoCodes] =
     useState<PromoCode[]>(DEFAULT_PROMO_CODES);
+  const [scentNotes, setScentNotes] =
+    useState<ScentNoteItem[]>(SCENT_NOTES_LIBRARY);
   const [backendMode, setBackendMode] = useState<"firebase" | "demo">("demo");
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,6 +74,7 @@ export default function AdminDashboardPage() {
       setProducts(data.products);
       setSettings(data.settings);
       setPromoCodes(data.promoCodes);
+      if (data.scentNotes) setScentNotes(data.scentNotes);
       setFirestoreError(null);
     } catch (err) {
       setFirestoreError(
@@ -100,11 +113,13 @@ export default function AdminDashboardPage() {
     const u2 = subscribeProducts(setProducts);
     const u3 = subscribeSettings(setSettings);
     const u4 = subscribePromoCodes(setPromoCodes);
+    const u5 = subscribeScentNotes(setScentNotes);
     return () => {
       u1();
       u2();
       u3();
       u4();
+      u5();
     };
   }, [authenticated, loadAdminData]);
 
@@ -287,6 +302,11 @@ export default function AdminDashboardPage() {
               icon: ShoppingBag,
             },
             {
+              id: "notes" as AdminTab,
+              label: `Scent Notes (${scentNotes.length})`,
+              icon: Droplets,
+            },
+            {
               id: "reports" as AdminTab,
               label: "Reports",
               icon: BarChart3,
@@ -337,9 +357,19 @@ export default function AdminDashboardPage() {
         {activeTab === "products" && (
           <ProductsTab
             products={products}
+            scentNotes={scentNotes}
             onRefresh={loadAdminData}
             onProductDeleted={(productId) =>
               setProducts((prev) => prev.filter((item) => item.id !== productId))
+            }
+          />
+        )}
+        {activeTab === "notes" && (
+          <ScentNotesTab
+            scentNotes={scentNotes}
+            onRefresh={loadAdminData}
+            onNoteDeleted={(noteId) =>
+              setScentNotes((prev) => prev.filter((item) => item.id !== noteId))
             }
           />
         )}

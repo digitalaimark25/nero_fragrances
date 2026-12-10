@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   Loader2,
   Plus,
@@ -17,7 +19,6 @@ import {
 } from "@/lib/admin-api";
 import {
   resolveOrbitNoteAssets,
-  SCENT_NOTES_BY_ID,
   SCENT_NOTES_LIBRARY,
 } from "@/lib/scentNotesData";
 import { trimTransparentPng } from "@/lib/image-trim";
@@ -25,12 +26,15 @@ import { uploadProductImage } from "@/lib/store-service";
 import {
   FragranceGender,
   Product,
+  PyramidIngredient,
   ScentCategory,
+  ScentNoteItem,
   StockStatus,
 } from "@/types/nero";
 
 interface ProductsTabProps {
   products: Product[];
+  scentNotes?: ScentNoteItem[];
   onRefresh?: () => void;
   onProductDeleted?: (productId: string) => void;
 }
@@ -54,12 +58,13 @@ function createBlankProduct(): Product {
     concentration: "EXTRAIT DE PARFUM",
     category: "Warm & Spicy",
     gender: "for-him",
+    inspiredBy: "",
     price: 1250,
-    price100ml: 1950,
     compareAtPrice: 1500,
     image: "/images/cinnamon-rush.jpg",
     cutoutImage: "/images/cinnamon-rush-cutout.png",
     imageUrl: "/images/cinnamon-rush.jpg",
+    galleryImages: [],
     hasTransparentBg: true,
     notes: ["Amber", "Vanilla", "Musk"],
     orbitNotes: ["amber", "vanilla", "cinnamon"],
@@ -68,6 +73,7 @@ function createBlankProduct(): Product {
       heart: ["Warm Amber", "Spiced Honey"],
       base: ["Madagascar Vanilla", "Cedarwood"],
     },
+    pyramidIngredients: [],
     description: "",
     longevity: "12+ Hours",
     rating: 4.9,
@@ -80,18 +86,28 @@ function createBlankProduct(): Product {
 
 export default function ProductsTab({
   products,
+  scentNotes,
   onRefresh,
   onProductDeleted,
 }: ProductsTabProps) {
+  const availableNotes: ScentNoteItem[] =
+    scentNotes && scentNotes.length > 0 ? scentNotes : SCENT_NOTES_LIBRARY;
+  const notesById: Record<string, ScentNoteItem> = Object.fromEntries(
+    availableNotes.map((n) => [n.id, n])
+  );
+
   const [editing, setEditing] = useState<Product | null>(null);
   const [notesInput, setNotesInput] = useState("");
   const [topInput, setTopInput] = useState("");
   const [heartInput, setHeartInput] = useState("");
   const [baseInput, setBaseInput] = useState("");
+  const [activePyramidTier, setActivePyramidTier] = useState<
+    "top" | "heart" | "base"
+  >("top");
   const [orbitError, setOrbitError] = useState<string | null>(null);
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [uploadingTarget, setUploadingTarget] = useState<
-    "card" | "cutout" | null
+    "card" | "cutout" | "gallery" | null
   >(null);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -116,14 +132,19 @@ export default function ProductsTab({
     const initialOrbit =
       product.orbitNotes && product.orbitNotes.length > 0
         ? product.orbitNotes
-        : resolveOrbitNoteAssets(undefined, product.notes).map((n) => n.id);
+        : resolveOrbitNoteAssets(undefined, product.notes, availableNotes).map(
+            (n) => n.id
+          );
     const cardImage = product.image || product.imageUrl;
     setEditing({
       ...product,
       gender: product.gender || "for-him",
+      inspiredBy: product.inspiredBy || "",
       image: cardImage,
       imageUrl: cardImage,
       cutoutImage: product.cutoutImage || "",
+      galleryImages: product.galleryImages || [],
+      pyramidIngredients: product.pyramidIngredients || [],
       orbitNotes: initialOrbit,
     });
     setOrbitError(null);
@@ -290,6 +311,107 @@ export default function ProductsTab({
     }
   };
 
+  const handleGalleryUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0 || !editing) return;
+    setUploadingTarget("gallery");
+    setUploadProgress(`Uploading ${files.length} gallery photo(s)...`);
+    setUploadError(null);
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const url = await uploadProductImage(file);
+        uploadedUrls.push(url);
+      }
+      setEditing((prev) =>
+        prev
+          ? {
+              ...prev,
+              galleryImages: [
+                ...(prev.galleryImages || []),
+                ...uploadedUrls,
+              ],
+            }
+          : prev
+      );
+      showToast(`Added ${uploadedUrls.length} gallery photo(s).`);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to upload gallery photo(s).";
+      setUploadError(message);
+      showToast(message, "error");
+    } finally {
+      setUploadingTarget(null);
+      setUploadProgress(null);
+      e.target.value = "";
+    }
+  };
+
+  const moveGalleryImage = (index: number, direction: -1 | 1) => {
+    if (!editing) return;
+    const list = [...(editing.galleryImages || [])];
+    const target = index + direction;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    setEditing({ ...editing, galleryImages: list });
+  };
+
+  const removeGalleryImage = (index: number) => {
+    if (!editing) return;
+    setEditing({
+      ...editing,
+      galleryImages: (editing.galleryImages || []).filter((_, i) => i !== index),
+    });
+  };
+
+  const addPyramidIngredient = (note: ScentNoteItem) => {
+    if (!editing) return;
+    const current = editing.pyramidIngredients || [];
+    const existingIdx = current.findIndex((item) => item.noteId === note.id);
+    if (existingIdx >= 0) {
+      // Update tier if already added
+      const next = [...current];
+      next[existingIdx] = { ...next[existingIdx], tier: activePyramidTier };
+      setEditing({ ...editing, pyramidIngredients: next });
+      return;
+    }
+    const nextItem: PyramidIngredient = {
+      noteId: note.id,
+      name: note.name,
+      imageUrl: note.imageUrl,
+      tier: activePyramidTier,
+    };
+    setEditing({ ...editing, pyramidIngredients: [...current, nextItem] });
+  };
+
+  const updatePyramidIngredientTier = (
+    noteId: string,
+    tier: "top" | "heart" | "base"
+  ) => {
+    if (!editing) return;
+    setEditing({
+      ...editing,
+      pyramidIngredients: (editing.pyramidIngredients || []).map((item) =>
+        item.noteId === noteId ? { ...item, tier } : item
+      ),
+    });
+  };
+
+  const removePyramidIngredient = (noteId: string) => {
+    if (!editing) return;
+    setEditing({
+      ...editing,
+      pyramidIngredients: (editing.pyramidIngredients || []).filter(
+        (item) => item.noteId !== noteId
+      ),
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !editing.name.trim()) return;
@@ -323,6 +445,9 @@ export default function ProductsTab({
         image: cardImage,
         imageUrl: cardImage,
         cutoutImage,
+        inspiredBy: editing.inspiredBy?.trim() || undefined,
+        galleryImages: editing.galleryImages || [],
+        pyramidIngredients: editing.pyramidIngredients || [],
         slug: slug || editing.id,
         notes: parseList(notesInput),
         orbitNotes: selectedOrbit,
@@ -457,10 +582,7 @@ export default function ProductsTab({
                     {product.notes.join(" • ")}
                   </p>
                   <p className="mt-3 text-sm font-bold text-[#1C1917]">
-                    50ml: {product.price.toLocaleString()} EGP{" "}
-                    <span className="font-normal text-[#5C554E]">
-                      | 100ml: {product.price100ml.toLocaleString()} EGP
-                    </span>
+                    60ml: {product.price.toLocaleString()} EGP
                   </p>
                 </div>
               </div>
@@ -698,6 +820,92 @@ export default function ProductsTab({
                     )}
                   </div>
                 </div>
+
+                {/* 3. Product Gallery Photos (Optional) */}
+                <div className="p-4 rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-[#1C1917]">
+                        3. Product Gallery Photos (Optional)
+                      </p>
+                      <p className="text-[11px] text-[#5C554E]">
+                        Extra lifestyle, packaging, or notes photos shown as
+                        thumbnails below the 3D Orbit Stage.
+                      </p>
+                    </div>
+                    <label
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FAF7F2] hover:bg-white border border-[#1C1917]/15 text-[#1C1917] text-xs font-semibold ${
+                        uploadingTarget !== null
+                          ? "opacity-75 cursor-wait"
+                          : "cursor-pointer"
+                      }`}
+                    >
+                      {uploadingTarget === "gallery" ? (
+                        <Loader2 className="w-3.5 h-3.5 text-[#C5A059] animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+                      )}
+                      {uploadingTarget === "gallery"
+                        ? uploadProgress || "Uploading..."
+                        : "Add Gallery Photos"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={uploadingTarget !== null}
+                        onChange={handleGalleryUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {(editing.galleryImages?.length || 0) > 0 && (
+                    <div className="flex flex-wrap gap-2.5">
+                      {(editing.galleryImages || []).map((url, idx) => (
+                        <div
+                          key={`${url}-${idx}`}
+                          className="relative group w-20 rounded-xl bg-[#FAF7F2] border border-[#1C1917]/12 overflow-hidden p-1 space-y-1"
+                        >
+                          <img
+                            src={url}
+                            alt={`Gallery ${idx + 1}`}
+                            className="w-full h-16 object-cover rounded-lg"
+                          />
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveGalleryImage(idx, -1)}
+                              className="p-0.5 rounded bg-[#EFEAE2] disabled:opacity-30 cursor-pointer"
+                              aria-label="Move left"
+                            >
+                              <ChevronLeft className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeGalleryImage(idx)}
+                              className="p-0.5 rounded bg-red-50 text-red-700 cursor-pointer"
+                              aria-label="Remove gallery photo"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                idx === (editing.galleryImages?.length || 1) - 1
+                              }
+                              onClick={() => moveGalleryImage(idx, 1)}
+                              className="p-0.5 rounded bg-[#EFEAE2] disabled:opacity-30 cursor-pointer"
+                              aria-label="Move right"
+                            >
+                              <ChevronRight className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -739,10 +947,10 @@ export default function ProductsTab({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#5C554E] mb-1">
-                    Price 50ml (EGP)
+                    Price 60ml (EGP) *
                   </label>
                   <input
                     type="number"
@@ -750,23 +958,6 @@ export default function ProductsTab({
                     value={editing.price}
                     onChange={(e) =>
                       setEditing({ ...editing, price: Number(e.target.value) })
-                    }
-                    className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
-                    Price 100ml (EGP)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={editing.price100ml}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        price100ml: Number(e.target.value),
-                      })
                     }
                     className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
                   />
@@ -786,6 +977,20 @@ export default function ProductsTab({
                           : undefined,
                       })
                     }
+                    className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5C554E] mb-1">
+                    Inspired By (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={editing.inspiredBy || ""}
+                    onChange={(e) =>
+                      setEditing({ ...editing, inspiredBy: e.target.value })
+                    }
+                    placeholder="e.g. Stronger With You"
                     className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#1C1917]/15 text-sm"
                   />
                 </div>
@@ -886,11 +1091,11 @@ export default function ProductsTab({
                   </span>
                 </div>
 
-                {/* Selected 3 preview */}
+                {/* Selected preview */}
                 {(editing.orbitNotes?.length || 0) > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {(editing.orbitNotes || []).map((id) => {
-                      const note = SCENT_NOTES_BY_ID[id];
+                      const note = notesById[id];
                       if (!note) return null;
                       return (
                         <button
@@ -919,7 +1124,7 @@ export default function ProductsTab({
                 )}
 
                 <div className="max-h-52 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 pr-1">
-                  {SCENT_NOTES_LIBRARY.map((note) => {
+                  {availableNotes.map((note) => {
                     const selected = (editing.orbitNotes || []).includes(
                       note.id
                     );
@@ -948,7 +1153,7 @@ export default function ProductsTab({
                               selected ? "text-[#FAF7F2]/70" : "text-[#5C554E]"
                             }`}
                           >
-                            {note.category}
+                            {note.category || "Scent Note"}
                           </span>
                         </div>
                       </button>
@@ -1003,6 +1208,108 @@ export default function ProductsTab({
                     onChange={(e) => setBaseInput(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#1C1917]/15 text-xs"
                   />
+                </div>
+              </div>
+
+              {/* Interactive Pyramid Ingredients Builder (Any Open Number) */}
+              <div className="rounded-2xl bg-[#EFEAE2] border border-[#1C1917]/10 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-[#1C1917]">
+                      Interactive Pyramid Ingredients (Optional • Unlimited)
+                    </p>
+                    <p className="text-[11px] text-[#5C554E]">
+                      Tap notes below to attach them to Top, Heart, or Base for
+                      interactive tap-to-highlight in the modal.
+                    </p>
+                  </div>
+                  <div className="inline-flex p-0.5 rounded-full bg-[#FAF7F2] border border-[#1C1917]/12">
+                    {(["top", "heart", "base"] as const).map((tier) => (
+                      <button
+                        key={tier}
+                        type="button"
+                        onClick={() => setActivePyramidTier(tier)}
+                        className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer ${
+                          activePyramidTier === tier
+                            ? "bg-[#1C1917] text-[#FAF7F2]"
+                            : "text-[#5C554E]"
+                        }`}
+                      >
+                        {tier}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {(editing.pyramidIngredients?.length || 0) > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {(editing.pyramidIngredients || []).map((item) => (
+                      <div
+                        key={item.noteId}
+                        className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full bg-[#FAF7F2] border border-[#1C1917]/12 text-[11px]"
+                      >
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="w-4 h-4 object-contain"
+                        />
+                        <span className="font-semibold text-[#1C1917]">
+                          {item.name}
+                        </span>
+                        <select
+                          value={item.tier}
+                          onChange={(e) =>
+                            updatePyramidIngredientTier(
+                              item.noteId,
+                              e.target.value as "top" | "heart" | "base"
+                            )
+                          }
+                          className="px-1.5 py-0.5 rounded bg-[#EFEAE2] text-[10px] font-bold uppercase text-[#A6823C]"
+                        >
+                          <option value="top">Top</option>
+                          <option value="heart">Heart</option>
+                          <option value="base">Base</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => removePyramidIngredient(item.noteId)}
+                          className="p-0.5 text-red-700 hover:bg-red-50 rounded-full cursor-pointer"
+                          aria-label={`Remove ${item.name}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="max-h-36 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-1.5 pr-1">
+                  {availableNotes.map((note) => {
+                    const added = (editing.pyramidIngredients || []).find(
+                      (i) => i.noteId === note.id
+                    );
+                    return (
+                      <button
+                        key={`pyr-${note.id}`}
+                        type="button"
+                        onClick={() => addPyramidIngredient(note)}
+                        className={`flex items-center gap-1.5 p-1.5 rounded-xl border text-left text-[11px] cursor-pointer transition-all ${
+                          added
+                            ? "bg-[#1C1917] text-[#FAF7F2] border-[#1C1917]"
+                            : "bg-[#FAF7F2] text-[#1C1917] border-[#1C1917]/10 hover:border-[#C5A059]"
+                        }`}
+                      >
+                        <img
+                          src={note.imageUrl}
+                          alt={note.name}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                        <span className="truncate font-medium">
+                          {note.name}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

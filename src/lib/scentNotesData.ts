@@ -140,15 +140,34 @@ export const SCENT_NOTES_LIBRARY: ScentNoteAsset[] = [
 export const SCENT_NOTES_BY_ID: Record<string, ScentNoteAsset> =
   Object.fromEntries(SCENT_NOTES_LIBRARY.map((n) => [n.id, n]));
 
+import { ScentNoteItem } from "@/types/nero";
+
 export function resolveOrbitNoteAssets(
   orbitNoteIds?: string[],
-  fallbackNames?: string[]
+  fallbackNames?: string[],
+  customLibrary?: ScentNoteItem[]
 ): ScentNoteAsset[] {
+  const mergedMap: Record<string, ScentNoteAsset> = { ...SCENT_NOTES_BY_ID };
+  if (customLibrary && customLibrary.length > 0) {
+    for (const item of customLibrary) {
+      mergedMap[item.id] = {
+        id: item.id,
+        name: item.name,
+        subtitle: item.subtitle || "Botanical Extrait Note",
+        category:
+          (item.category as IngredientCategory) || "Warm & Spicy",
+        imageUrl: item.imageUrl,
+        accentColor: item.accentColor || "#C5A059",
+      };
+    }
+  }
+  const mergedList = Object.values(mergedMap);
+
   if (orbitNoteIds && orbitNoteIds.length > 0) {
     const mapped = orbitNoteIds
       .map((id) => {
-        if (id === "white-musk") return SCENT_NOTES_BY_ID["musk"];
-        return SCENT_NOTES_BY_ID[id];
+        if (id === "white-musk") return mergedMap["musk"];
+        return mergedMap[id];
       })
       .filter(Boolean);
     if (mapped.length >= 1) return mapped.slice(0, 3);
@@ -158,7 +177,7 @@ export function resolveOrbitNoteAssets(
     const matched: ScentNoteAsset[] = [];
     for (const raw of fallbackNames) {
       const lower = raw.toLowerCase();
-      const found = SCENT_NOTES_LIBRARY.find(
+      const found = mergedList.find(
         (n) => lower.includes(n.name.toLowerCase()) || n.id === lower
       );
       if (found && !matched.some((m) => m.id === found.id)) {
@@ -166,13 +185,13 @@ export function resolveOrbitNoteAssets(
       }
       if (matched.length === 3) break;
     }
-    if (matched.length === 3) return matched;
+    if (matched.length >= 1) return matched;
   }
 
   return [
-    SCENT_NOTES_BY_ID["cinnamon"],
-    SCENT_NOTES_BY_ID["caramel"],
-    SCENT_NOTES_BY_ID["vanilla"],
+    mergedMap["cinnamon"],
+    mergedMap["caramel"],
+    mergedMap["vanilla"],
   ];
 }
 

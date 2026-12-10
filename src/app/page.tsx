@@ -13,13 +13,20 @@ import ProductCard from "@/components/storefront/ProductCard";
 import ProductDetailModal from "@/components/storefront/ProductDetailModal";
 import ReviewsSection from "@/components/storefront/ReviewsSection";
 import ScentFinderModal from "@/components/storefront/ScentFinderModal";
+import WhatsAppConcierge from "@/components/storefront/WhatsAppConcierge";
+import { SCENT_NOTES_LIBRARY } from "@/lib/scentNotesData";
 import { DEFAULT_SETTINGS, SAMPLE_PRODUCTS } from "@/lib/seed-data";
-import { subscribeProducts, subscribeSettings } from "@/lib/store-service";
+import {
+  subscribeProducts,
+  subscribeScentNotes,
+  subscribeSettings,
+} from "@/lib/store-service";
 import {
   CartItem,
   FragranceGender,
   Product,
   ScentCategory,
+  ScentNoteItem,
   StoreSettings,
 } from "@/types/nero";
 
@@ -42,6 +49,8 @@ const CART_STORAGE_KEY = "nero_cart_v1";
 export default function StorefrontPage() {
   const [products, setProducts] = useState<Product[]>(SAMPLE_PRODUCTS);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [scentNotes, setScentNotes] =
+    useState<ScentNoteItem[]>(SCENT_NOTES_LIBRARY);
   const [activeGender, setActiveGender] = useState<"all" | FragranceGender>(
     "all"
   );
@@ -95,9 +104,11 @@ export default function StorefrontPage() {
   useEffect(() => {
     const unsubProducts = subscribeProducts((list) => setProducts(list));
     const unsubSettings = subscribeSettings((s) => setSettings(s));
+    const unsubNotes = subscribeScentNotes((n) => setScentNotes(n));
     return () => {
       unsubProducts();
       unsubSettings();
+      unsubNotes();
     };
   }, []);
 
@@ -131,10 +142,10 @@ export default function StorefrontPage() {
 
   const addProductToCart = (
     product: Product,
-    size: "50ml" | "100ml" = "50ml",
+    size: "60ml" = "60ml",
     openCheckoutAfter = false
   ) => {
-    const unitPrice = size === "100ml" ? product.price100ml : product.price;
+    const unitPrice = product.price;
     const cartItemId = `${product.id}-${size}`;
 
     setCart((prev) => {
@@ -200,7 +211,7 @@ export default function StorefrontPage() {
       products.find((p) => p.featured && p.stockStatus !== "Sold Out") ||
       products[0];
     if (bestseller) {
-      addProductToCart(bestseller, "50ml", true);
+      addProductToCart(bestseller, "60ml", true);
     }
   };
 
@@ -343,8 +354,8 @@ export default function StorefrontPage() {
                   key={product.id}
                   product={product}
                   onSelect={(p) => setSelectedProduct(p)}
-                  onAddToCart={(p) => addProductToCart(p, "50ml", false)}
-                  onBuyNow={(p) => addProductToCart(p, "50ml", true)}
+                  onAddToCart={(p) => addProductToCart(p, "60ml", false)}
+                  onBuyNow={(p) => addProductToCart(p, "60ml", true)}
                 />
               ))}
             </div>
@@ -423,6 +434,8 @@ export default function StorefrontPage() {
       {/* Modals & Drawers */}
       <ProductDetailModal
         product={selectedProduct}
+        perksBanner={settings.perksBanner}
+        scentNotes={scentNotes}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={(p, size) => addProductToCart(p, size, false)}
         onBuyNow={(p, size) => addProductToCart(p, size, true)}
@@ -432,8 +445,8 @@ export default function StorefrontPage() {
         open={quizOpen}
         products={products}
         onClose={() => setQuizOpen(false)}
-        onAddToCart={(p) => addProductToCart(p, "50ml", false)}
-        onBuyNow={(p) => addProductToCart(p, "50ml", true)}
+        onAddToCart={(p) => addProductToCart(p, "60ml", false)}
+        onBuyNow={(p) => addProductToCart(p, "60ml", true)}
       />
 
       <CheckoutDrawer
@@ -444,6 +457,10 @@ export default function StorefrontPage() {
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
         onClearCart={() => setCart([])}
+      />
+
+      <WhatsAppConcierge
+        hidden={Boolean(selectedProduct || checkoutOpen || quizOpen)}
       />
     </div>
   );
